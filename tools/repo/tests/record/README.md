@@ -1,0 +1,17 @@
+# tests/record — the record commands, end to end
+
+Each test makes a temporary git repo with the real settings and generated lists, runs the binary with git's own settings neutral, and checks the files written and the commit made.
+
+| File | What it is |
+|---|---|
+| [main.rs](main.rs) | The test crate: its modules |
+| [support.rs](support.rs) | The repo, the binary run with and without stdin, git |
+| [fast.rs](fast.rs) | `just check all <message>` runs only the structure check when every staged path is a record, and all of it otherwise |
+| [requests.rs](requests.rs) | `request`: a message appended to its session's file word for word, the maps and the commit; the hook's JSON, and a main that is not clean; empty words refused |
+| [tasks.rs](tasks.rs) | `task` and `done`: the header, the closing, the refusals |
+| [filing.rs](filing.rs) | Tasks and questions filed by ID: the next ID across ranges, `done` finding a nested file, S-3 and S-5 on placement and letter, S-16, paged lists, `file-by-id` |
+| [questions.rs](questions.rs) | `ask` and `answer` with the owner's recorded message |
+| [sessions.rs](sessions.rs) | `session` carrying the Now, `adr` on a branch committing nothing, refusal off `main` or when dirty |
+| [requirements.rs](requirements.rs) | `want`, `change`, `drop`, `task --for`: the record and its history, `met`, the undo task naming the commit, `req` and `reqs` |
+| [s15.rs](s15.rs) | S-15: a bad citation or date, a header off the last event, open or un-undone tasks of a dropped requirement, `for` and `undoes` naming nothing, an edited history |
+| [publish.rs](publish.rs) | No commit yet refuses and keeps the records; the first `want` maps `requirements/`; harness prompts are not captured |

@@ -1,0 +1,142 @@
+description: >
+  The settings of the structure check (docs/design/structure-check.md) and of the repo's tools.
+  Values only; their meaning is in docs/conventions/docs.md. One edit here changes a
+  convention, with a dated clause in that doc.
+
+lengths:
+  description: Lines in a doc. Over the aim warns (S-4), over the limit fails. The latest session's Now, which status.md shows, warns over nowAim, so the status stays one screen.
+  aim: 100
+  limit: 150
+  nowAim: 40
+
+skippedFolders:
+  description: Folders that are generated or ignored, never read; a file of the same name is skipped too, as `.git` is in a git worktree.
+  names: [.git, node_modules, .index, target, dist, coverage, .claude]
+
+ownerPaths:
+  description: The owner's own; agents read only (S-10), and they are exempt from every other check.
+  paths: [human_review/]
+
+rootFiles:
+  description: The only files allowed at the repo root (S-1).
+  names:
+    - AGENTS.md
+    - CLAUDE.md
+    - README.md
+    - LICENSE
+    - .gitignore
+    - .editorconfig
+    - justfile
+
+fileLines:
+  description: Lines in a source file; over the limit fails (S-17). A test file is under a tests/ folder or is a tests.rs module, and has its own limit. Numbers of docs/conventions/simple-code.md §9.
+  limit: 200
+  testLimit: 400
+  extensions: [rs, ts, tsx, js, jsx, py, go]
+
+places:
+  description: >
+    Where each kind of record lives, and the generated status page. Every tool reads them from here;
+    just move rewrites them when a folder moves.
+  requests: records/requests/
+  adrs: docs/adr/
+  questions: records/questions/
+  tasks: records/tasks/
+  requirements: records/requirements/
+  sessions: records/sessions/
+  reference: docs/reference/
+  status: docs/status.md
+
+names:
+  description: File names in each record's place (S-3). Every other name is lowercase kebab-case.
+  request: { pattern: '^\d{4}$' }
+  adr: { pattern: '^\d{4}-[a-z0-9-]+\.md$' }
+  question: { pattern: '^q-\d+-[a-z0-9-]+\.md$' }
+  task: { pattern: '^[a-z]-\d+-[a-z0-9-]+\.md$' }
+  session: { pattern: '^\d{4}-\d{2}-\d{2}-\d+-[a-z0-9-]+\.md$|^\d{2}$' }
+  kebab: '^[a-z0-9][a-z0-9.-]*$'
+  allowedUpper: [README.md, AGENTS.md, CLAUDE.md, LICENSE, Cargo.toml, Cargo.lock]
+
+tasks:
+  description: >
+    The task records. A task's states, and each milestone with its ID's letter, the
+    generated list in records/tasks/ that shows its open tasks, and the order of its groups in that list (a
+    milestone with none is one group, its ID). A new milestone, or a list split, is one line here. maxBuilders is how many builders work at once (just next).
+  maxBuilders: 3
+  states: [open, claimed, blocked, done, dropped]
+  milestones:
+    - { id: M1, title: Design, prefix: D, list: m1-design.md, groups: [What to build, How it is built, Close] }
+    - { id: M2, title: The first version, prefix: B, list: m2-first-version.md }
+    - { id: M3, title: Later, prefix: L, list: later.md }
+
+filing:
+  description: >
+    How tasks and questions are filed by their ID (ADR-0009, docs/design/folders.md): a task is
+    <letter>/<thousands>/<hundreds>/<id>-<slug>.md, a question <thousands>/<hundreds>/q-<n>-<slug>.md,
+    the ranges sized here. maxEntries is the most any folder holds (S-16); pageLines is where a
+    generated list splits into pages. a task or question sits in the folder its ID names.
+  thousands: 1000
+  hundreds: 100
+  maxEntries: 200
+  pageLines: 150
+
+statuses:
+  description: The status values a doc may carry in its status line (S-5).
+  values: [draft, proposed, accepted, rejected, superseded, research, stale]
+
+statusExempt:
+  description: Paths whose files carry no status line (S-5) or are exempt from the length rule (S-4).
+  noStatus: [records/requests/, records/sessions/, records/tasks/, records/requirements/, docs/reference/, docs/adr/README.md, docs/status.md, records/questions/]
+  noLength: [records/requests/, records/sessions/]
+
+mapHop:
+  description: Folders whose map may be one step deep (S-8), a file listed by a page the README links; the task board links each milestone's list, the questions' README its answered pages.
+  folders: [records/tasks/, records/questions/]
+
+mapExempt:
+  description: Folders that need no README.md map (S-8), by name, or every folder under a path. Folders inside a code part's src/ are exempt by rule.
+  folders: [human_review, .github, .github/workflows]
+  under: []
+
+warnOnly:
+  description: Checks that print a warning and do not stop a commit.
+  checks: [S-11, S-13]
+
+retiredWords:
+  description: Words a decision retired (S-13), with what to say instead, as { word, use, by }. A doc's first eight lines (its status line) and quoted words are skipped; the paths below are exempt.
+  words: []
+  exemptPaths: [records/requests/, records/sessions/, records/questions/, records/tasks/, docs/reference/, docs/adr/]
+
+imports:
+  description: Which part may import which (S-12), from docs/design/code-structure.md. A part is a folder; scope and packages say how a package import such as "@repo/core" maps to its folder, "packages/core".
+  scope: "@repo"
+  packages: packages
+  allowed: {}
+
+branches:
+  description: >
+    The git branches (docs/workflow/branches.md, ADR-0006). main is the only long-lived branch. A work
+    branch is <type>/<task id>-<slug>, made from main in its own worktree, and lands within maxAgeDays. just land warns when its squash changes over maxDiffLines lines. just branches flags a claimed task whose branch has no commit for staleHours; just abandon frees it.
+    release/<X.Y> is made from the tag vX.Y.0 only when a shipped version needs a fix; a hotfix branch,
+    hotfix/<X.Y>/<task id>-<slug>, lands on it and is then picked onto main. Tags vX.Y.Z and
+    vX.Y.Z-rc.N are the releases. worktrees is where the work trees go, beside the repo.
+  main: main
+  workTypes: [feature, fix, docs, chore]
+  maxAgeDays: 1
+  staleHours: 4
+  maxDiffLines: 400
+  worktrees: ../{repo}.worktrees
+
+environments:
+  description: >
+    Where the product runs, in the order a change moves. Each deploys a git ref, never a branch of its
+    own, and the build made once from a commit on main moves unchanged from one to the next. CI wires
+    them once the project has infrastructure (docs/workflow/branches.md).
+  list:
+    - { name: dev, ref: main, when: each task that lands, approval: none }
+    - { name: uat, ref: "tag vX.Y.Z-rc.N", when: just release X.Y.Z-rc.N, approval: none }
+    - { name: prod, ref: "tag vX.Y.Z", when: just release X.Y.Z, approval: the owner }
+
+exceptions:
+  description: A path a check skips, with the reason and a date to look again; past that date the check fails.
+  list: []

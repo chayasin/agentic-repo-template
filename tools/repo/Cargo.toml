@@ -1,0 +1,25 @@
+[package]
+name = "repo"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+rayon = "1"
+regex = "1"
+rusqlite = { version = "0.37", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_yaml_ng = "0.10"
+xxhash-rust = { version = "0.8", features = ["xxh3"] }
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+
+[lints.clippy]
+too_many_lines = "deny"
+too_many_arguments = "deny"
+cognitive_complexity = "deny"

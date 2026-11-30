@@ -1,0 +1,115 @@
+use crate::store::{TRIGRAM, WORDS};
+use rusqlite::{Connection, params_from_iter};
+
+pub struct Hit {
+    pub path: String,
+    pub line: i64,
+    pub heading: String,
+    pub snippet: String,
+}
+
+#[derive(Default)]
+pub struct Filter {
+    pub kind: Option<String>,
+    pub status: Option<String>,
+    pub under: Option<String>,
+}
+
+const LIMIT: usize = 10;
+
+fn latin_only(words: &str) -> bool {
+    words
+        .chars()
+        .all(|c| c.is_ascii() || matches!(c, '\u{00C0}'..='\u{024F}'))
+}
+
+pub fn match_expression(words: &str, joiner: &str) -> String {
+    let mut terms = Vec::new();
+    let mut rest = words;
+    while let Some(start) = rest.find(|c: char| !c.is_whitespace()) {
+        rest = &rest[start..];
+        let (term, tail) = if let Some(quoted) = rest.strip_prefix('"') {
+            quoted.split_once('"').unwrap_or((quoted, ""))
+        } else {
+            rest.split_once(char::is_whitespace).unwrap_or((rest, ""))
+        };
+        let clean = term.replace('"', "");
+        if !clean.is_empty() {
+            terms.push(format!("\"{clean}\""));
+        }
+        rest = tail;
+    }
+    terms.join(joiner)
+}
+
+fn statement(table: &str, filter: &Filter) -> (String, Vec<String>) {
+    let mut wheres = vec![format!("{table} MATCH ?")];
+    let mut args = Vec::new();
+    for (column, value) in [("f.kind", &filter.kind), ("f.status", &filter.status)] {
+        if let Some(v) = value {
+            wheres.push(format!("{column} = ?"));
+            args.push(v.clone());
+        }
+    }
+    if let Some(under) = &filter.under {
+        wheres.push("substr(s.path, 1, length(?)) = ?".into());
+        args.extend([under.clone(), under.clone()]);
+    }
+    let sql = format!(
+        "SELECT s.path, s.line, s.heading, snippet({table}, -1, '[', ']', '…', 12)
+         FROM {table} JOIN sections s ON s.id = {table}.rowid JOIN files f ON f.path = s.path
+         WHERE {} ORDER BY bm25({table}, 2.0, 1.0) LIMIT {LIMIT}",
+        wheres.join(" AND ")
+    );
+    (sql, args)
+}
+
+fn run(db: &Connection, words: &str, filter: &Filter, joiner: &str) -> rusqlite::Result<Vec<Hit>> {
+    let expression = match_expression(words, joiner);
+    if expression.is_empty() {
+        return Ok(Vec::new());
+    }
+    let table = if latin_only(words) { WORDS } else { TRIGRAM };
+    let (sql, args) = statement(table, filter);
+    let mut statement = db.prepare_cached(&sql)?;
+    let all = std::iter::once(expression).chain(args);
+    let rows = statement.query_map(params_from_iter(all), |r| {
+        let snippet: String = r.get(3)?;
+        Ok(Hit {
+            path: r.get(0)?,
+            line: r.get(1)?,
+            heading: r.get(2)?,
+            snippet: snippet.split_whitespace().collect::<Vec<_>>().join(" "),
+        })
+    })?;
+    rows.collect()
+}
+
+pub fn find(db: &Connection, words: &str, filter: &Filter) -> rusqlite::Result<Vec<Hit>> {
+    let all = run(db, words, filter, " ")?;
+    if all.is_empty() {
+        run(db, words, filter, " OR ")
+    } else {
+        Ok(all)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_query_becomes_quoted_terms_and_a_quoted_phrase_stays_whole() {
+        assert_eq!(
+            match_expression(r#"review "the agent" AND"#, " "),
+            r#""review" "the agent" "AND""#
+        );
+        assert_eq!(match_expression("  ", " "), "");
+    }
+
+    #[test]
+    fn thai_words_use_the_trigram_index() {
+        assert!(latin_only("review café"));
+        assert!(!latin_only("ค้นหา"));
+    }
+}

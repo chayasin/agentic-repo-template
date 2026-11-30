@@ -1,0 +1,166 @@
+use super::header::{self, Fields};
+use super::{flush, inbox, session, stdin, text};
+use crate::branch::Ctx;
+use crate::lists::bare;
+use crate::messages;
+use regex::Regex;
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::sync::LazyLock;
+
+static FILE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^\d{4}-\d{2}-\d{2}-\d+-.+\.md$").expect("re"));
+
+pub struct Target {
+    text: String,
+    count: u64,
+    dirty: bool,
+}
+
+impl Target {
+    pub fn push(&mut self, id: &str, time: &str, words: &str) {
+        if self.count > 0 {
+            self.text.push('\n');
+        }
+        self.text.push_str(&messages::section(id, time, words));
+        self.count += 1;
+        self.dirty = true;
+    }
+}
+
+pub fn id_of(date: &str, k: u64) -> String {
+    format!("R-{}-{k}", date.replace('-', ""))
+}
+
+fn name_for(ctx: &Ctx, date: &str) -> Result<String, String> {
+    let latest = session::latest(ctx)?;
+    let named = latest.filter(|s| s.date == date).map(|s| s.path);
+    Ok(named.map_or(format!("{date}-0-day.md"), |p| {
+        p.rsplit('/').next().unwrap_or(&p).to_owned()
+    }))
+}
+
+fn fresh(name: &str, date: &str) -> Target {
+    let order: i64 = name[11..]
+        .split('-')
+        .next()
+        .unwrap_or("0")
+        .parse()
+        .unwrap_or(0);
+    let fields: Fields = vec![
+        ("date".into(), header::text(date)),
+        ("order".into(), serde_yaml_ng::Value::from(order)),
+        ("messages".into(), serde_yaml_ng::Value::from(0)),
+    ];
+    Target {
+        text: header::with_header(&fields, ""),
+        count: 0,
+        dirty: true,
+    }
+}
+
+fn load_day(
+    ctx: &Ctx,
+    files: &mut BTreeMap<String, Target>,
+    dir: &str,
+    date: &str,
+) -> Result<(), String> {
+    for file in text::names(&ctx.root.join(dir), &FILE).unwrap_or_default() {
+        let path = format!("{dir}/{file}");
+        if !file.starts_with(date) || files.contains_key(&path) {
+            continue;
+        }
+        let body = text::read(&ctx.root, &path)?;
+        let count = messages::counter(&body)
+            .ok_or(format!("{path} has no messages counter in its header"))?;
+        files.insert(
+            path,
+            Target {
+                text: body,
+                count,
+                dirty: false,
+            },
+        );
+    }
+    Ok(())
+}
+
+pub fn place(
+    ctx: &Ctx,
+    files: &mut BTreeMap<String, Target>,
+    folder: &str,
+    date: &str,
+) -> Result<(String, String), String> {
+    let dir = format!("{folder}/{}/{}", &date[..4], &date[5..7]);
+    load_day(ctx, files, &dir, date)?;
+    let name = name_for(ctx, date)?;
+    let path = format!("{dir}/{name}");
+    files
+        .entry(path.clone())
+        .or_insert_with(|| fresh(&name, date));
+    let before: u64 = files
+        .iter()
+        .filter(|(p, _)| p.rsplit('/').next().is_some_and(|n| n.starts_with(date)))
+        .map(|(_, t)| t.count)
+        .sum();
+    Ok((id_of(date, before + 1), path))
+}
+
+pub fn write_all(ctx: &Ctx, files: &BTreeMap<String, Target>) -> Result<(), String> {
+    for (path, target) in files.iter().filter(|(_, t)| t.dirty) {
+        let full = ctx.root.join(path);
+        std::fs::create_dir_all(full.parent().ok_or("no folder")?)
+            .map_err(|e| format!("{path}: {e}"))?;
+        text::replace(
+            &ctx.root,
+            path,
+            &messages::with_counter(&target.text, target.count),
+        )?;
+    }
+    Ok(())
+}
+
+pub fn locate(ctx: &Ctx, id: &str) -> Result<(String, String), String> {
+    let wrong = || format!("no owner's message {id}; give its ID, such as R-20261130-4");
+    let digits = id.strip_prefix("R-").and_then(|r| r.split('-').next());
+    let stamp = digits.filter(|d| d.len() == 8).ok_or_else(wrong)?;
+    let dir = format!(
+        "{}/{}/{}",
+        bare(&ctx.settings.places.requests),
+        &stamp[..4],
+        &stamp[4..6]
+    );
+    let files = text::names(&ctx.root.join(&dir), &FILE).map_err(|_| wrong())?;
+    for file in files {
+        let body = text::read(&ctx.root, &format!("{dir}/{file}"))?;
+        if let Some(h) = messages::headings(&body).into_iter().find(|h| h.id == id) {
+            return Ok((format!("{dir}/{file}"), format!("{} · {}", h.id, h.time)));
+        }
+    }
+    Err(wrong())
+}
+
+pub fn command(args: &[&str], here: &Path) -> Result<String, String> {
+    if args.contains(&"--flush") {
+        flush::run(here)?;
+        return Ok(inbox::fallback_notice(here).unwrap_or_default());
+    }
+    let words = stdin::quote()?;
+    let dir = inbox::common_dir(here).ok_or("not in a git repository")?;
+    let line = inbox::line("request", &text::now_utc(), &words);
+    inbox::store(&dir, &line).map_err(|e| format!("inbox: {e}"))?;
+    match flush::run(here)? {
+        Some(done) => Ok(format!("wrote {}", done.last_path)),
+        None => Err("the message is in the inbox but nothing was filed".into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ids_are_the_day_and_a_counter() {
+        assert_eq!(id_of("2026-11-30", 4), "R-20261130-4");
+    }
+}

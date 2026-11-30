@@ -1,0 +1,124 @@
+mod adrs;
+mod arrows;
+mod comments;
+mod config;
+mod docs;
+mod entries;
+mod hash;
+mod header;
+mod lines;
+mod questions;
+mod records;
+mod refs;
+mod sessions;
+mod shared;
+mod tasks;
+mod texts;
+mod tree;
+mod words;
+
+use super::{Problem, Repo};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+pub use config::Structure;
+pub use records::Records;
+pub use texts::Texts;
+
+pub fn early(repo: &Repo) -> Vec<Problem> {
+    let mut problems = tree::placed(repo);
+    problems.extend(tree::readme_only(repo));
+    problems.extend(tree::names(repo));
+    problems.extend(tree::filed(repo));
+    problems.extend(entries::check(repo));
+    problems.extend(docs::lengths(repo));
+    problems.extend(docs::status_lines(repo));
+    problems.extend(adrs::headers(repo));
+    problems.extend(questions::headers(repo));
+    problems.extend(tasks::headers(repo));
+    problems.extend(sessions::headers(repo));
+    problems.extend(sessions::now_length(repo));
+    problems
+}
+
+pub fn numbered(repo: &Repo) -> Vec<Problem> {
+    refs::numbered(repo)
+}
+
+pub fn late(repo: &Repo) -> rusqlite::Result<Vec<Problem>> {
+    let mut problems = refs::superseded_links(repo);
+    problems.extend(arrows::check(repo)?);
+    problems.extend(words::check(repo));
+    problems.extend(comments::check(repo));
+    problems.extend(lines::check(repo));
+    Ok(problems)
+}
+
+fn civil(days: i64) -> (i64, i64, i64) {
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z - era * 146_097;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    (yoe + era * 400 + i64::from(month <= 2), month, day)
+}
+
+fn today() -> String {
+    let secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let (y, m, d) = civil(i64::try_from(secs / 86_400).unwrap_or(0));
+    format!("{y:04}-{m:02}-{d:02}")
+}
+
+fn excused(repo: &Repo, problem: &Problem, today: &str) -> bool {
+    let list = &repo.settings.structure.exceptions.list;
+    list.iter().any(|e| {
+        problem.check.starts_with(e.check.as_str())
+            && problem.path == e.path
+            && e.until.as_str() >= today
+    })
+}
+
+pub fn excuse(repo: &Repo, problems: Vec<Problem>) -> Vec<Problem> {
+    let today = today();
+    problems
+        .into_iter()
+        .filter(|p| !excused(repo, p, &today))
+        .collect()
+}
+
+fn is_warning(repo: &Repo, problem: &Problem) -> bool {
+    let warn_only = &repo.settings.structure.warn_only.checks;
+    problem.check.ends_with("warn") || warn_only.iter().any(|c| c == problem.check)
+}
+
+pub fn report(repo: &Repo, problems: &[Problem]) -> bool {
+    for p in problems {
+        let line = if p.line > 0 {
+            format!(":{}", p.line)
+        } else {
+            String::new()
+        };
+        println!("{}{line}  {}  {}", p.path, p.check, p.message);
+    }
+    let warnings = problems.iter().filter(|p| is_warning(repo, p)).count();
+    let failures = problems.len() - warnings;
+    println!("structure: {failures} failures, {warnings} warnings");
+    failures == 0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn days_since_the_epoch_give_the_calendar_date() {
+        assert_eq!(civil(0), (1970, 1, 1));
+        assert_eq!(civil(20_453), (2025, 12, 31));
+        assert_eq!(civil(20_487), (2026, 2, 3));
+        assert_eq!(civil(19_782), (2024, 2, 29));
+    }
+}

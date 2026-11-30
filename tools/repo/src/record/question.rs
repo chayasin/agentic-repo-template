@@ -1,0 +1,103 @@
+use super::header::{self, Fields};
+use super::{Written, text};
+use crate::branch::Ctx;
+use crate::filing;
+use crate::lists::bare;
+use serde_yaml_ng::Value;
+
+pub struct Given<'a> {
+    pub id: &'a str,
+    pub request: &'a str,
+    pub answer: &'a str,
+    pub went_to: &'a str,
+    pub date: &'a str,
+}
+
+struct Known {
+    file: String,
+    number: u64,
+    id: String,
+    state: String,
+}
+
+fn folder(ctx: &Ctx) -> String {
+    bare(&ctx.settings.places.questions).to_owned()
+}
+
+fn known(ctx: &Ctx) -> Result<Vec<Known>, String> {
+    let dir = folder(ctx);
+    let files = filing::files_under(&ctx.root, &dir, &filing::QUESTION);
+    files
+        .into_iter()
+        .map(|file| {
+            let read = header::read(&text::read(&ctx.root, &format!("{dir}/{file}"))?);
+            Ok(Known {
+                number: filing::question_number(&file).unwrap_or(0),
+                id: header::get(&read.fields, "id"),
+                state: header::get(&read.fields, "state"),
+                file,
+            })
+        })
+        .collect()
+}
+
+pub fn add(ctx: &Ctx, title: &str, date: &str) -> Result<Written, String> {
+    let slug = text::slug_of(title)?;
+    let next = known(ctx)?.iter().map(|q| q.number).max().unwrap_or(0) + 1;
+    let dir = filing::question_dir(&ctx.settings.filing, next);
+    let path = format!("{}/{dir}/q-{next}-{slug}.md", folder(ctx));
+    let fields: Fields = vec![
+        ("id".into(), header::text(&format!("Q-{next}"))),
+        ("title".into(), header::text(title)),
+        ("state".into(), header::text("open")),
+        ("asked".into(), header::text(date)),
+    ];
+    let body = format!("# Q-{next} — {title}\n\n## Now\n\n\n## Choices\n\n\n## Recommendation\n\n");
+    text::create(&ctx.root, &path, &header::with_header(&fields, &body))?;
+    Ok(Written {
+        path,
+        message: format!("Q-{next} asked"),
+        note: "; fill its Now, Choices and Recommendation".into(),
+    })
+}
+
+fn open_one(ctx: &Ctx, id: &str, request: &str) -> Result<String, String> {
+    let all = known(ctx)?;
+    let question = all
+        .iter()
+        .find(|q| q.id == id)
+        .ok_or_else(|| format!("no question {id}"))?;
+    if question.state != "open" {
+        return Err(format!("{id} is not open; it is {}", question.state));
+    }
+    super::request::locate(ctx, request)?;
+    Ok(format!("{}/{}", folder(ctx), question.file))
+}
+
+pub fn answer(ctx: &Ctx, given: &Given) -> Result<Written, String> {
+    let request = given.request;
+    let path = open_one(ctx, given.id, request)?;
+    let (target, heading) = super::request::locate(ctx, request)?;
+    let read = header::read(&text::read(&ctx.root, &path)?);
+    let from = path.rsplit_once('/').map_or("", |(d, _)| d);
+    let link = text::relative(from, &target);
+    let anchor = crate::check::links::slug(&heading);
+    let added = format!(
+        "\n## Answer\n\n{} ([{request}]({link}#{anchor}))\n\n## Went to\n\n{}\n",
+        given.answer, given.went_to
+    );
+    let mut fields = read.fields;
+    header::set(&mut fields, "state", header::text("answered"));
+    header::set(
+        &mut fields,
+        "answered",
+        Value::String(given.date.to_owned()),
+    );
+    let body = format!("{}\n{added}", read.body.trim_end());
+    text::replace(&ctx.root, &path, &header::with_header(&fields, &body))?;
+    Ok(Written {
+        path,
+        message: format!("{} answered", given.id),
+        note: String::new(),
+    })
+}
