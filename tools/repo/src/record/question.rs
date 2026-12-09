@@ -41,8 +41,36 @@ fn known(ctx: &Ctx) -> Result<Vec<Known>, String> {
         .collect()
 }
 
-pub fn add(ctx: &Ctx, title: &str, date: &str) -> Result<Written, String> {
-    let slug = text::slug_of(title)?;
+pub fn check_body(body: &str) -> Result<(), String> {
+    let mut sections: Vec<(String, bool)> = Vec::new();
+    let mut fence = false;
+    for line in body.lines() {
+        if line.trim_start().starts_with("```") {
+            fence = !fence;
+        } else if !fence && let Some(name) = line.strip_prefix("## ") {
+            sections.push((name.trim().to_owned(), false));
+        } else if !line.trim().is_empty()
+            && let Some(last) = sections.last_mut()
+        {
+            last.1 = true;
+        }
+    }
+    let missing: Vec<&str> = ["Now", "Recommendation"]
+        .into_iter()
+        .filter(|want| !sections.iter().any(|(name, full)| name == want && *full))
+        .collect();
+    if missing.is_empty() {
+        return Ok(());
+    }
+    Err(format!(
+        "the body lacks a filled ## {}; {}",
+        missing.join(" and ## "),
+        super::stdin::ASK_USAGE
+    ))
+}
+
+pub fn add(ctx: &Ctx, title: &str, body: &str, date: &str) -> Result<Written, String> {
+    let slug = text::slug_of(title, ctx.settings.filing.max_slug)?;
     let next = known(ctx)?.iter().map(|q| q.number).max().unwrap_or(0) + 1;
     let dir = filing::question_dir(&ctx.settings.filing, next);
     let path = format!("{}/{dir}/q-{next}-{slug}.md", folder(ctx));
@@ -52,12 +80,12 @@ pub fn add(ctx: &Ctx, title: &str, date: &str) -> Result<Written, String> {
         ("state".into(), header::text("open")),
         ("asked".into(), header::text(date)),
     ];
-    let body = format!("# Q-{next} — {title}\n\n## Now\n\n\n## Choices\n\n\n## Recommendation\n\n");
+    let body = format!("# Q-{next} — {title}\n\n{}\n", body.trim());
     text::create(&ctx.root, &path, &header::with_header(&fields, &body))?;
     Ok(Written {
         path,
         message: format!("Q-{next} asked"),
-        note: "; fill its Now, Choices and Recommendation".into(),
+        note: String::new(),
     })
 }
 

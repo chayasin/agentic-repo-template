@@ -77,7 +77,7 @@ tools/repo/        the one Rust tool: index, checks, record and branch commands
 | `just check` | Types, lint, format, no comments, tests, structure; before each commit |
 | `just find "<words>"`, `just related <path or ID>`, `just symbol <name>` | Index search |
 | `just request` | Record owner message verbatim (hook does each chat message) |
-| `just ask "<title>"`, `just answer …` | Question; answer |
+| `just ask "<title>" < body` (body on stdin), `just answer …` | Question; answer |
 | `just task M1 "<title>"`, `just done D-n "<result>"` | Open; close task |
 | `just adr "<title>"` | Next ADR, proposed |
 | `just review <ID> <verdict> [notes]`, `just abandon <ID>` | Record a review; free a dead agent's task, keep its branch |

@@ -109,6 +109,24 @@ fn s7_fails_a_rule_or_section_number_that_does_not_exist_and_s11_warns_on_a_supe
     );
 }
 
+fn set_allowed(path: &std::path::Path, text: &str, table: &str) {
+    let mut kept = Vec::new();
+    let mut inside = false;
+    for line in text.lines() {
+        if inside && line.starts_with("    ") {
+            continue;
+        }
+        let head = line.trim_end();
+        inside = head == "  allowed:";
+        kept.push(if inside || head == "  allowed: {}" {
+            format!("  {table}")
+        } else {
+            line.to_string()
+        });
+    }
+    fs::write(path, kept.join("\n") + "\n").expect("write");
+}
+
 #[test]
 fn s12_fails_an_import_the_table_does_not_allow_and_comments_fail_in_rust() {
     let dir = tree();
@@ -116,7 +134,7 @@ fn s12_fails_an_import_the_table_does_not_allow_and_comments_fail_in_rust() {
     let path = root.join("docs/conventions/settings.yaml");
     let text = fs::read_to_string(&path).expect("settings");
     let table = "allowed: { apps/a: [], apps/b: [] }";
-    fs::write(&path, text.replace("allowed: {}", table)).expect("write");
+    set_allowed(&path, &text, table);
     write(
         root,
         "apps/a/src/a.ts",
@@ -261,4 +279,25 @@ fn s3_fails_the_old_flat_request_and_session_names() {
             "{want}: {text}"
         );
     }
+}
+
+#[test]
+fn s1_skips_files_and_folders_git_ignores() {
+    let dir = tree();
+    let root = dir.path();
+    write(root, ".gitignore", ".DS_Store\nscratch/\n");
+    write(root, ".DS_Store", "x");
+    write(root, "scratch/x.md", "# X\n");
+    let init = std::process::Command::new("git")
+        .args(["init", "-q", "-b", "main"])
+        .current_dir(root)
+        .status()
+        .expect("git");
+    assert!(init.success());
+    let (ok, text) = out(root);
+    assert!(ok, "{text}");
+    assert!(
+        !text.contains(".DS_Store") && !text.contains("scratch"),
+        "{text}"
+    );
 }

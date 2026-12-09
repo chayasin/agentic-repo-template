@@ -24,7 +24,15 @@ fn unchanged_after_failed_land(body: &str, squashed: bool) {
     let (r, tree) = failing_generator(body);
     let head = git_in(&r.root, &["rev-parse", "HEAD"]);
     r.approve("D-1");
-    r.repo(&tree, &["land", "D-1", "done"]).expect_err("land");
+    let err = r.repo(&tree, &["land", "D-1", "done"]).expect_err("land");
+    let last = err.trim_end().lines().last().unwrap_or("").to_owned();
+    if squashed {
+        assert!(last.starts_with("landed D-1 as "), "{err}");
+        assert!(last.contains("closing the task failed"), "{err}");
+        assert!(last.contains("just done D-1"), "{err}");
+    } else {
+        assert!(last.starts_with("not landed: "), "{err}");
+    }
     let moved = git_in(&r.root, &["rev-parse", "HEAD"]) != head;
     assert_eq!(moved, squashed);
     assert_eq!(git_in(&r.root, &["status", "--porcelain"]), "");

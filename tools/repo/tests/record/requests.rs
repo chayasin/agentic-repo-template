@@ -250,17 +250,56 @@ fn a_flush_commits_only_the_request_paths_even_with_other_changes_on_main() {
 }
 
 #[test]
-fn a_hook_that_cannot_write_the_inbox_keeps_the_line_beside_it_and_still_succeeds() {
+fn a_hook_that_cannot_write_the_inbox_keeps_the_line_beside_it_and_a_flush_files_the_prompt_only() {
     let dir = records();
     let root = dir.path();
     fs::write(root.join(".git/repo-inbox"), "in the way").expect("block");
-    capture(root, r#"{"prompt":"fallback"}"#);
+    capture(root, r#"{"session_id":"s","cwd":"/x","prompt":"fallback"}"#);
+    capture(root, "not json at all");
     let kept = fs::read_to_string(root.join(".git/repo-inbox.fallback.jsonl")).expect("fallback");
     assert!(kept.contains("fallback"));
     let said = text(&run(root, &["request", "--flush"], None).stdout);
     assert!(said.contains("repo-inbox.fallback.jsonl"), "{said}");
+    let body = fs::read_to_string(root.join(day_files(root).pop().expect("file"))).expect("read");
+    assert!(body.ends_with("\n\n```\nfallback\n```\n"), "{body}");
+    assert!(
+        !body.contains("session_id") && !body.contains("cwd"),
+        "{body}"
+    );
+    let left = fs::read_to_string(root.join(".git/repo-inbox.fallback.jsonl")).expect("left");
+    assert!(
+        left.contains("not json at all") && !left.contains("\"prompt\""),
+        "{left}"
+    );
     let checked = text(&run(root, &["check"], None).stdout);
     assert!(checked.contains("S-9 warn"), "{checked}");
+    assert!(checked.contains("file them by hand"), "{checked}");
+    assert!(!checked.contains("run `just request --flush`"), "{checked}");
+}
+
+#[test]
+fn raw_hook_json_without_a_time_is_filed_by_a_flush_and_the_fallback_file_goes() {
+    let dir = records();
+    let root = dir.path();
+    fs::write(
+        root.join(".git/repo-inbox.fallback.jsonl"),
+        "{\"session_id\":\"s\",\"prompt\":\"raw one\\n\"}\n",
+    )
+    .expect("fallback");
+    let old = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000);
+    fs::File::options()
+        .write(true)
+        .open(root.join(".git/repo-inbox.fallback.jsonl"))
+        .expect("open")
+        .set_modified(old)
+        .expect("mtime");
+    flush(root);
+    let file = day_files(root).pop().expect("file");
+    assert!(file.contains("2023-11-14"), "{file}");
+    let body = fs::read_to_string(root.join(file)).expect("read");
+    assert!(body.contains("· 22:13"), "{body}");
+    assert!(body.ends_with("\n\n```\nraw one\n```\n"), "{body}");
+    assert!(!root.join(".git/repo-inbox.fallback.jsonl").exists());
 }
 
 #[test]

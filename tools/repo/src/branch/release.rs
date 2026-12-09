@@ -91,8 +91,9 @@ pub fn release(ctx: &Ctx, text: &str) -> Result<(String, usize), String> {
     }
     refuse_order(root, &v)?;
     let target = promoted(root, &v)?;
-    if target == "HEAD" && !just_check(root) {
-        return Err("just check fails; a release starts green".into());
+    if target == "HEAD" {
+        just_check(root)
+            .map_err(|out| format!("just check fails; a release starts green\n{out}"))?;
     }
     let notes = notes(root, &target);
     let list: Vec<String> = notes.iter().map(|n| format!("- {n}")).collect();

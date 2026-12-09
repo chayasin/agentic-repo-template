@@ -8,7 +8,7 @@ use std::sync::LazyLock;
 static FILE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\d{4}-.+\.md$").expect("re"));
 
 pub fn add(ctx: &Ctx, title: &str, date: &str) -> Result<String, String> {
-    let slug = text::slug_of(title)?;
+    let slug = text::slug_of(title, ctx.settings.filing.max_slug)?;
     let folder = bare(&ctx.settings.places.adrs).to_owned();
     let files = text::names(&ctx.root.join(&folder), &FILE)?;
     let last: u64 = files.last().map_or(0, |f| f[..4].parse().unwrap_or(0));

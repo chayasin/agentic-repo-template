@@ -113,6 +113,18 @@ pub fn rewrite(root: &Path, under: &str) -> Result<usize, String> {
     run::write(&ctx, under).map_err(|e| e.to_string())
 }
 
+pub fn generated(root: &Path) -> Result<std::collections::HashSet<String>, String> {
+    let session = crate::refresh(root)?;
+    let repo = Repo::new(&session.db, &session.settings, &session.tree, root);
+    let ctx = Ctx { repo: &repo, root };
+    let mut paths = std::collections::HashSet::new();
+    for group in groups(&ctx) {
+        let made = group.lists(&ctx).map_err(|e| e.to_string())?;
+        paths.extend(made.into_iter().map(|(path, _)| path));
+    }
+    Ok(paths)
+}
+
 pub fn command(session: &crate::Session) -> Result<bool, String> {
     let repo = Repo::new(
         &session.db,

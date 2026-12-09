@@ -80,6 +80,8 @@ pub fn follow(ctx: &Ctx, rq: &Found, said: &Said) -> Result<String, String> {
                 title: &title,
                 serves: std::slice::from_ref(&id),
                 undoes: std::slice::from_ref(&tid),
+                group: None,
+                blocked_by: &[],
                 body: Some(&body),
             };
             notes.push(format!("opened {} {title}", task::create(ctx, &spec)?.0));

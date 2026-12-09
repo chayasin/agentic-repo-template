@@ -27,7 +27,11 @@ fn an_event_must_cite_a_real_message_and_the_header_must_follow_the_last_event()
     let (dir, day) = ledger();
     let root = dir.path();
     let good = format!("- {} · {} · added · A button", day.date, day.message(1));
-    let bad = "- 2026-11-30 · R-20200101-1 · added · A button\n- 2020-01-01 · R-20261130-1 · restored · back";
+    let bad = format!(
+        "- {0} · R-20200101-1 · added · A button\n- 2020-01-01 · {1} · restored · back",
+        day.date,
+        day.message(1)
+    );
     write(root, PATH, &file("dropped", &format!("{good}\n{bad}")));
     let said = repo_check(root);
     for want in [

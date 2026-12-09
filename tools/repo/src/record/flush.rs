@@ -13,10 +13,10 @@ pub struct Flushed {
     pub last_path: String,
 }
 
-struct Line {
-    name: String,
-    at: String,
-    prompt: String,
+pub struct Line {
+    pub name: String,
+    pub at: String,
+    pub prompt: String,
 }
 
 fn parse(raw: &str, name: &str) -> Result<Line, String> {
@@ -35,7 +35,7 @@ fn parse(raw: &str, name: &str) -> Result<Line, String> {
     })
 }
 
-fn apply(ctx: &Ctx, lines: &[Line]) -> Result<Flushed, String> {
+pub(super) fn apply(ctx: &Ctx, lines: &[Line]) -> Result<Flushed, String> {
     let folder = bare(&ctx.settings.places.requests).to_owned();
     let mut files: BTreeMap<String, Target> = BTreeMap::new();
     let (mut ids, mut last_path) = (Vec::new(), String::new());
@@ -51,7 +51,7 @@ fn apply(ctx: &Ctx, lines: &[Line]) -> Result<Flushed, String> {
     Ok(Flushed { ids, last_path })
 }
 
-fn revert(ctx: &Ctx, folder: &str) {
+pub(super) fn revert(ctx: &Ctx, folder: &str) {
     for head in [
         ["reset", "-q", "--"],
         ["checkout", "-q", "--"],
@@ -61,7 +61,7 @@ fn revert(ctx: &Ctx, folder: &str) {
     }
 }
 
-fn commit(ctx: &Ctx, ids: &[String]) -> Result<(), String> {
+pub(super) fn commit(ctx: &Ctx, ids: &[String]) -> Result<(), String> {
     let folder = bare(&ctx.settings.places.requests).to_owned();
     crate::lists::rewrite(&ctx.root, &folder)?;
     git::run(&ctx.root, &["add", "--", &folder])?;
@@ -85,7 +85,7 @@ fn commit(ctx: &Ctx, ids: &[String]) -> Result<(), String> {
     .map(|_| ())
 }
 
-fn checked(ctx: &Ctx) -> Result<(), String> {
+pub(super) fn checked(ctx: &Ctx) -> Result<(), String> {
     crate::branch::records::has_commit(&ctx.root)
         .map_err(|why| format!("{why}; the inbox is kept"))?;
     let main = &ctx.settings.branches.main;

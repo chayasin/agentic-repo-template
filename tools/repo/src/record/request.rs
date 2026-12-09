@@ -1,5 +1,5 @@
 use super::header::{self, Fields};
-use super::{flush, inbox, session, stdin, text};
+use super::{fallback, flush, inbox, notice, session, stdin, text};
 use crate::branch::Ctx;
 use crate::lists::bare;
 use crate::messages;
@@ -143,7 +143,8 @@ pub fn locate(ctx: &Ctx, id: &str) -> Result<(String, String), String> {
 pub fn command(args: &[&str], here: &Path) -> Result<String, String> {
     if args.contains(&"--flush") {
         flush::run(here)?;
-        return Ok(inbox::fallback_notice(here).unwrap_or_default());
+        fallback::run(here)?;
+        return Ok(notice::notice(here).unwrap_or_default());
     }
     let words = stdin::quote()?;
     let dir = inbox::common_dir(here).ok_or("not in a git repository")?;

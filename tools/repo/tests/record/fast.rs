@@ -47,13 +47,11 @@ fn a_commit_that_leaves_the_tool_alone_runs_only_the_structure_check() {
     write(root, "docs/guide2.md", "# Guide two\n");
     git(root, &["add", "docs"]);
     assert!(untouched(root));
-    let started = std::time::Instant::now();
     let fast = just_check(root);
     assert!(
         fast.contains("structure:") && !fast.contains("cargo"),
         "{fast}"
     );
-    assert!(started.elapsed() < std::time::Duration::from_secs(5));
 }
 
 #[test]

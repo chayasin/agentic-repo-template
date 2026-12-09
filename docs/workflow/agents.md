@@ -33,8 +33,8 @@ write**, test first, in `tools/`.
 | Moving a file or splitting a doc, then fixing every link | `just move`, `just split` |
 | Recording the owner's message | the `UserPromptSubmit` hook (`repo request --hook`); by hand `just request`, the quote on its input |
 | A new ADR with the next free number | `just adr "<title>"` |
-| A new question; closing it with its answer | `just ask "<title>"`, `just answer Q-n …` |
-| A new task; closing it | `just task M1 "<title>"`, `just done D-n "<result>"` |
+| A new question; closing it with its answer | `just ask "<title>" < body` (body on stdin: Now, Choices, Recommendation), `just answer Q-n …` |
+| A new task; closing it | `just task M1 "<title>"`, `just done D-n "<result>"` (paths after the last ";" that exist go into `result:`; others are reported) |
 | A new session, the last one's Now carried forward | `just session <slug> "<title>"` |
 | Every list, the board and `status.md` | `just lists` |
 | The commit: the checks, then the message | `just commit <message file>` |

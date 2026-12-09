@@ -74,11 +74,12 @@ filing:
     How tasks and questions are filed by their ID (ADR-0009, docs/design/folders.md): a task is
     <letter>/<thousands>/<hundreds>/<id>-<slug>.md, a question <thousands>/<hundreds>/q-<n>-<slug>.md,
     the ranges sized here. maxEntries is the most any folder holds (S-16); pageLines is where a
-    generated list splits into pages. a task or question sits in the folder its ID names.
+    generated list splits into pages; maxSlug is the most characters of a title's slug in a record's file name, cut at a word boundary (the header keeps the full title). a task or question sits in the folder its ID names.
   thousands: 1000
   hundreds: 100
   maxEntries: 200
   pageLines: 150
+  maxSlug: 60
 
 statuses:
   description: The status values a doc may carry in its status line (S-5).

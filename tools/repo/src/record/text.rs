@@ -6,7 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 static RUNS: LazyLock<Regex> = LazyLock::new(|| Regex::new("[^a-z0-9]+").expect("re"));
 
-pub fn slug_of(title: &str) -> Result<String, String> {
+pub fn slug_of(title: &str, max: usize) -> Result<String, String> {
     let dashed = RUNS.replace_all(&title.to_lowercase(), "-").into_owned();
     let slug = dashed.trim_matches('-');
     if slug.is_empty() {
@@ -14,7 +14,20 @@ pub fn slug_of(title: &str) -> Result<String, String> {
             "the title needs at least one letter or digit a-z, 0-9, for the file name".into(),
         );
     }
-    Ok(slug.to_owned())
+    Ok(cut(slug, max))
+}
+
+fn cut(slug: &str, max: usize) -> String {
+    if slug.len() <= max {
+        return slug.to_owned();
+    }
+    let head = &slug[..max];
+    let at_word = slug.as_bytes()[max] == b'-';
+    let kept = match head.rfind('-') {
+        Some(i) if !at_word && i > 0 => &head[..i],
+        _ => head,
+    };
+    kept.trim_matches('-').to_owned()
 }
 
 pub fn date_of(days: i64) -> String {
@@ -41,6 +54,10 @@ pub fn now_utc() -> String {
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
+    stamp_of(secs)
+}
+
+pub fn stamp_of(secs: u64) -> String {
     let (h, m, s) = (secs % 86_400 / 3600, secs % 3600 / 60, secs % 60);
     let days = i64::try_from(secs / 86_400).unwrap_or(0);
     format!("{}T{h:02}:{m:02}:{s:02}Z", date_of(days))
@@ -110,10 +127,17 @@ mod tests {
     #[test]
     fn a_slug_keeps_a_to_z_and_digits_and_refuses_none() {
         assert_eq!(
-            slug_of("Which colour? (2)").expect("slug"),
+            slug_of("Which colour? (2)", 60).expect("slug"),
             "which-colour-2"
         );
-        assert!(slug_of("ไหม").is_err());
+        assert!(slug_of("ไหม", 60).is_err());
+    }
+
+    #[test]
+    fn a_long_slug_is_cut_at_a_word_boundary() {
+        assert_eq!(slug_of("aaa bbb ccc ddd", 9).expect("slug"), "aaa-bbb");
+        assert_eq!(slug_of("aaa bbb ccc", 7).expect("slug"), "aaa-bbb");
+        assert_eq!(slug_of("abcdefghij kl", 5).expect("slug"), "abcde");
     }
 
     #[test]

@@ -23,7 +23,7 @@ mod walk;
 use std::path::Path;
 use std::time::Instant;
 
-const DATABASE: &str = ".index/index-9.sqlite";
+const DATABASE: &str = ".index/index-10.sqlite";
 
 struct Session {
     db: rusqlite::Connection,
@@ -76,7 +76,8 @@ fn flag(args: &[String], name: &str) -> Option<String> {
 }
 
 fn find(session: &Session, args: &[String]) -> Result<(), String> {
-    let words = args.first().cloned().unwrap_or_default();
+    let (words, rest) = search::words_and_flags(args);
+    record::check_flags(rest, &[("kind", true), ("status", true), ("under", true)])?;
     let filter = search::Filter {
         kind: flag(args, "kind"),
         status: flag(args, "status"),
@@ -103,6 +104,7 @@ fn ask(session: &Session, command: &str, args: &[String]) -> Result<bool, String
     let db = &session.db;
     match command {
         "related" => {
+            record::check_flags(args.get(1..).unwrap_or(&[]), &[("all", false)])?;
             let all = args.iter().any(|a| a == "--all");
             let found = queries::related(db, value, all).map_err(|e| e.to_string())?;
             show(found.iter().map(queries::show))
@@ -117,6 +119,7 @@ fn ask(session: &Session, command: &str, args: &[String]) -> Result<bool, String
 
 fn requirements(session: &Session, command: &str, args: &[String]) -> Result<bool, String> {
     if command == "reqs" {
+        record::check_flags(args, &[("state", true), ("area", true)])?;
         return show(ledger::show::list(&session.db, args)?);
     }
     let id = args.first().ok_or("usage: req RQ-<n>")?;
@@ -124,6 +127,7 @@ fn requirements(session: &Session, command: &str, args: &[String]) -> Result<boo
 }
 
 fn check(session: &Session, args: &[String]) -> Result<bool, String> {
+    record::check_flags(args, &[("message", true)])?;
     let message = match flag(args, "message") {
         Some(file) => std::fs::read_to_string(&file).map_err(|e| format!("{file}: {e}"))?,
         None => String::new(),

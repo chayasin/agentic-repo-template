@@ -2,7 +2,7 @@
 
 *The one list of what waits on the owner, asked in short rounds of at most four. One file per
 question: what there is now, the choices and what each changes, and a recommendation
-([AGENTS.md rule 7](../../AGENTS.md)). `just ask "<title>"` makes the next one. An answer is kept as
+([AGENTS.md rule 7](../../AGENTS.md)). `just ask "<title>" < body` makes the next one, its body (now, choices, recommendation) on stdin. An answer is kept as
 given in [records/requests/](../requests/README.md); then
 `just answer Q-n <message> "<answer>" "<where it went>"` closes the question.*
 

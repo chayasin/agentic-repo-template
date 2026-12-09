@@ -83,6 +83,7 @@ mod tests {
             hundreds: 100,
             max_entries: 200,
             page_lines: 150,
+            max_slug: 60,
             flat: false,
         }
     }

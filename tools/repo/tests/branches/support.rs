@@ -21,7 +21,7 @@ const NEUTRAL: [(&str, &str); 6] = [
     ("GIT_COMMITTER_EMAIL", "t@t"),
 ];
 
-const JUST: &str = "#!/bin/sh\nif [ \"$1\" = lists ]; then if [ -x ./own-lists.sh ]; then exec ./own-lists.sh; fi; exec \"$REPO_BIN\" lists; fi\n[ -n \"$STUB_MOVE\" ] && git -C \"$STUB_MOVE\" commit -q --allow-empty -m moved\nexit \"${STUB_CHECK:-0}\"\n";
+const JUST: &str = "#!/bin/sh\nif [ \"$1\" = lists ]; then if [ -x ./own-lists.sh ]; then exec ./own-lists.sh; fi; exec \"$REPO_BIN\" lists; fi\n[ -n \"$STUB_MOVE\" ] && git -C \"$STUB_MOVE\" commit -q --allow-empty -m moved\n[ \"${STUB_CHECK:-0}\" != 0 ] && echo \"stub check output: a test failed\"\nexit \"${STUB_CHECK:-0}\"\n";
 
 pub struct Repo {
     pub dir: TempDir,
@@ -79,6 +79,7 @@ pub fn repo() -> Repo {
     write(&root, "docs/adr/README.md", "# ADRs\n");
     write(&root, "src/app.ts", "export const app = 1;\n");
     stub(&dir.path().join("bin"), "just", JUST);
+    fs::copy(env!("CARGO_BIN_EXE_repo"), dir.path().join("bin/repo")).expect("copy");
     let listed = run(&root, &dir.path().join("bin"), &["lists"], &[]);
     assert!(
         listed.status.success(),
@@ -92,21 +93,32 @@ pub fn repo() -> Repo {
     Repo { dir, root }
 }
 
+const TEXT_FILE_BUSY: i32 = 26;
+
 pub fn run(cwd: &Path, bin: &Path, args: &[&str], envs: &[(&str, &str)]) -> Output {
     let path = format!(
         "{}:{}",
         bin.display(),
         std::env::var("PATH").unwrap_or_default()
     );
-    Command::new(env!("CARGO_BIN_EXE_repo"))
-        .args(args)
-        .envs(NEUTRAL)
-        .env("PATH", path)
-        .env("REPO_BIN", env!("CARGO_BIN_EXE_repo"))
-        .envs(envs.iter().copied())
-        .current_dir(cwd)
-        .output()
-        .expect("run")
+    let exe = bin.join("repo");
+    for _ in 0..200 {
+        let spawned = Command::new(&exe)
+            .args(args)
+            .envs(NEUTRAL)
+            .env("PATH", &path)
+            .env("REPO_BIN", &exe)
+            .envs(envs.iter().copied())
+            .current_dir(cwd)
+            .output();
+        match spawned {
+            Err(e) if e.raw_os_error() == Some(TEXT_FILE_BUSY) => {
+                std::thread::sleep(std::time::Duration::from_millis(25));
+            }
+            other => return other.expect("run"),
+        }
+    }
+    panic!("{} stayed busy", exe.display());
 }
 
 impl Repo {

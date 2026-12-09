@@ -7,5 +7,6 @@ if [ -x "$bin" ]; then
     cd "$root" && "$bin" capture
     exit 0
 fi
-{ cat; echo; } >> "${common:-${TMPDIR:-/tmp}}/repo-inbox.fallback.jsonl" 2>/dev/null
+data=$(cat)
+printf '%s\n' "$data" >> "${common:-${TMPDIR:-/tmp}}/repo-inbox.fallback.jsonl" 2>/dev/null
 exit 0

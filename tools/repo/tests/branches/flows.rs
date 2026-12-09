@@ -17,11 +17,113 @@ fn start_claims_the_task_on_main_then_opens_its_branch_in_its_own_worktree() {
     assert_eq!(r.subjects("main")[0], "records: D-1 claimed");
     assert_eq!(git_in(&r.root, &["status", "--porcelain"]), "");
     let again = r.repo(&r.root, &["start", "D-1"]).expect_err("claimed");
-    assert!(again.contains("D-1 is claimed"), "{again}");
+    assert!(again.contains("exists already"), "{again}");
     let kind = r
         .repo(&r.root, &["start", "D-2", "spike"])
         .expect_err("type");
     assert!(kind.contains("no branch type spike"), "{kind}");
+}
+
+fn refuse_commits(r: &crate::support::Repo) {
+    let hook = r.root.join(".git/hooks/pre-commit");
+    fs::write(&hook, "#!/bin/sh\nexit 1\n").expect("hook");
+    fs::set_permissions(&hook, std::os::unix::fs::PermissionsExt::from_mode(0o755)).expect("chmod");
+}
+
+#[test]
+fn a_start_whose_claim_cannot_be_committed_leaves_the_task_open_and_main_clean() {
+    let r = repo();
+    let before = git_in(&r.root, &["rev-parse", "main"]);
+    refuse_commits(&r);
+    let failed = r.repo(&r.root, &["start", "D-1"]).expect_err("hook");
+    assert!(failed.contains("commit"), "{failed}");
+    assert_eq!(r.state("d-1-add-the-button.md"), "open");
+    assert_eq!(git_in(&r.root, &["status", "--porcelain"]), "");
+    assert_eq!(git_in(&r.root, &["rev-parse", "main"]), before);
+    assert_eq!(git_in(&r.root, &["branch", "--list", BRANCH]), "");
+    fs::remove_file(r.root.join(".git/hooks/pre-commit")).expect("rm");
+    r.repo(&r.root, &["start", "D-1"]).expect("start again");
+    assert!(worktree(&r).exists());
+}
+
+#[test]
+fn a_claimed_task_with_no_branch_and_no_worktree_starts_again() {
+    let r = repo();
+    r.repo(&r.root, &["start", "D-1"]).expect("start");
+    git_in(
+        &r.root,
+        &[
+            "worktree",
+            "remove",
+            "--force",
+            worktree(&r).to_str().expect("path"),
+        ],
+    );
+    git_in(&r.root, &["branch", "-D", BRANCH]);
+    assert_eq!(r.state("d-1-add-the-button.md"), "claimed");
+    r.repo(&r.root, &["start", "D-1"]).expect("restart");
+    assert!(worktree(&r).join("src/app.ts").exists());
+    assert_eq!(r.state("d-1-add-the-button.md"), "claimed");
+}
+
+#[test]
+fn a_claimed_task_whose_branch_lost_its_worktree_is_not_given_a_second_branch() {
+    let r = repo();
+    r.repo(&r.root, &["start", "D-1"]).expect("start");
+    git_in(
+        &r.root,
+        &[
+            "worktree",
+            "remove",
+            "--force",
+            worktree(&r).to_str().expect("path"),
+        ],
+    );
+    let again = r
+        .repo(&r.root, &["start", "D-1", "fix"])
+        .expect_err("branch");
+    assert!(
+        again.contains(BRANCH) && again.contains("git worktree add"),
+        "{again}"
+    );
+    assert_eq!(git_in(&r.root, &["branch", "--list", "fix/*"]), "");
+}
+
+#[test]
+fn a_start_whose_worktree_cannot_be_made_leaves_no_branch_and_the_task_open() {
+    let r = repo();
+    fs::write(r.dir.path().join("repo.worktrees"), "in the way").expect("block");
+    let failed = r.repo(&r.root, &["start", "D-1"]).expect_err("worktree");
+    assert!(failed.contains("the task is open again"), "{failed}");
+    assert_eq!(git_in(&r.root, &["branch", "--list", BRANCH]), "");
+    assert_eq!(r.state("d-1-add-the-button.md"), "open");
+    assert_eq!(git_in(&r.root, &["status", "--porcelain"]), "");
+    assert_eq!(
+        r.subjects("main")[..3],
+        ["records: D-1 freed", "records: D-1 claimed", "base"]
+    );
+    fs::remove_file(r.dir.path().join("repo.worktrees")).expect("rm");
+    r.repo(&r.root, &["start", "D-1"]).expect("start again");
+}
+
+#[test]
+fn a_failed_worktree_never_rewrites_main_and_an_edit_to_a_tracked_file_survives() {
+    let r = repo();
+    fs::write(r.dir.path().join("repo.worktrees"), "in the way").expect("block");
+    let hook = r.root.join(".git/hooks/post-commit");
+    let edit = r.root.join("src/app.ts");
+    let script = format!(
+        "#!/bin/sh\necho 'export const app = 9;' > {}\n",
+        edit.display()
+    );
+    fs::write(&hook, script).expect("hook");
+    fs::set_permissions(&hook, std::os::unix::fs::PermissionsExt::from_mode(0o755)).expect("chmod");
+    let _ = r.repo(&r.root, &["start", "D-1"]);
+    assert_eq!(
+        fs::read_to_string(&edit).expect("read"),
+        "export const app = 9;\n"
+    );
+    assert_eq!(r.state("d-1-add-the-button.md"), "open");
 }
 
 #[test]
@@ -50,6 +152,12 @@ fn land_squashes_the_branch_onto_main_closes_the_task_and_removes_the_branch() {
         .repo(&tree, &["land", "D-1", "the button is there"])
         .expect("land");
     assert!(out.contains("landed on main"), "{out}");
+    let short = git_in(&r.root, &["rev-parse", "--short", "main~1"]);
+    assert_eq!(
+        out.trim_end().lines().last(),
+        Some(format!("landed D-1 as {short}").as_str()),
+        "{out}"
+    );
     assert_eq!(
         r.subjects("main")[..2],
         ["records: D-1 done", "D-1 Add the button"]
@@ -64,6 +172,22 @@ fn land_squashes_the_branch_onto_main_closes_the_task_and_removes_the_branch() {
 }
 
 #[test]
+fn land_records_every_path_the_result_names_that_the_branch_brought() {
+    let r = repo();
+    r.repo(&r.root, &["start", "D-1"]).expect("start");
+    let tree = worktree(&r);
+    r.commit_in(&tree, "src/app.ts", "export const app = 2;\n");
+    r.approve("D-1");
+    r.repo(&tree, &["land", "D-1", "Added; src/app.ts, src/gone.ts"])
+        .expect("land");
+    let task =
+        fs::read_to_string(r.root.join("records/tasks/d-1-add-the-button.md")).expect("read");
+    let header = task.split("---").nth(1).expect("header");
+    assert!(header.contains("src/app.ts"), "{header}");
+    assert!(!header.contains("gone.ts"), "{header}");
+}
+
+#[test]
 fn land_stops_on_a_red_check_and_leaves_main_as_it_was() {
     let r = repo();
     r.repo(&r.root, &["start", "D-1"]).expect("start");
@@ -75,6 +199,10 @@ fn land_stops_on_a_red_check_and_leaves_main_as_it_was() {
         .with_check(&r.root, &["land", "D-1", "x"], "1")
         .expect_err("red");
     assert!(red.contains("just check fails"), "{red}");
+    assert!(red.contains("failed step: just check fails"), "{red}");
+    assert!(red.contains("stub check output: a test failed"), "{red}");
+    let last = red.trim_end().lines().last().expect("last");
+    assert!(last.starts_with("not landed: just check fails"), "{red}");
     assert_eq!(git_in(&r.root, &["rev-parse", "main"]), before);
     assert!(tree.exists());
 }

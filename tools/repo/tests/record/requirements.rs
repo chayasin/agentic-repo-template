@@ -211,9 +211,11 @@ fn the_index_answers_req_and_reqs_with_the_owners_words() {
     assert!(fails(root, &["req", "RQ-9"]).contains("no requirement RQ-9"));
 }
 
-fn put(root: &Path, n: u32) {
+fn put(root: &Path, n: u32, day: &Day) {
     let text = format!(
-        "---\nid: \"RQ-{n}\"\ntitle: \"T {n}\"\nstate: \"wanted\"\narea: \"big\"\n---\n# RQ-{n} — T {n}\n\n## Now\nx\n\n## History\n- 2026-11-30 · R-20261130-1 · added · x\n"
+        "---\nid: \"RQ-{n}\"\ntitle: \"T {n}\"\nstate: \"wanted\"\narea: \"big\"\n---\n# RQ-{n} — T {n}\n\n## Now\nx\n\n## History\n- {} · {} · added · x\n",
+        day.date,
+        day.message(1)
     );
     write(
         root,
@@ -224,10 +226,10 @@ fn put(root: &Path, n: u32) {
 
 #[test]
 fn a_long_area_list_is_paged_and_comes_back_when_it_shrinks() {
-    let (dir, _) = ledger();
+    let (dir, day) = ledger();
     let root = dir.path();
     for n in 1..=170 {
-        put(root, n);
+        put(root, n, &day);
     }
     ok(root, &["lists"]);
     let index = read(root, "records/requirements/big/README.md");

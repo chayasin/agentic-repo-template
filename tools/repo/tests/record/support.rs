@@ -43,6 +43,20 @@ pub fn run(root: &Path, args: &[&str], stdin: Option<&str>) -> Output {
     child.wait_with_output().expect("run")
 }
 
+pub const BODY: &str = "## Now\n\nWhere it stands.\n\n## Choices\n\n1. **A.** Effect of A.\n2. **B.** Effect of B.\n\n## Recommendation\n\nA, because it is cheaper.\n";
+
+pub fn asked(root: &Path, title: &str) -> String {
+    let out = run(root, &["ask", title], Some(BODY));
+    assert!(out.status.success(), "ask: {}", text(&out.stderr));
+    text(&out.stdout)
+}
+
+pub fn refused_ask(root: &Path, title: &str) -> String {
+    let out = run(root, &["ask", title], Some(BODY));
+    assert!(!out.status.success(), "ask should fail");
+    text(&out.stderr)
+}
+
 pub fn ok(root: &Path, args: &[&str]) -> String {
     let out = run(root, args, None);
     assert!(out.status.success(), "{args:?}: {}", text(&out.stderr));
@@ -110,4 +124,13 @@ pub fn files_in(dir: &Path) -> Vec<std::path::PathBuf> {
     }
     found.sort();
     found
+}
+
+pub fn append_to(path: &Path, text: &str) {
+    let mut file = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .expect("open");
+    file.write_all(text.as_bytes()).expect("append");
 }

@@ -133,3 +133,28 @@ fn a_non_markdown_file_in_a_record_folder_gets_no_length_check() {
     let text = repo(root, &["check"]).1;
     assert!(!text.contains("d-1-x.json  S-4"), "{text}");
 }
+
+#[test]
+fn a_task_that_is_not_done_may_link_a_path_that_does_not_exist_yet() {
+    let dir = tree();
+    let root = dir.path();
+    write(root, "records/tasks/README.md", "# T\n");
+    let task = |state: &str| {
+        format!(
+            "---\nid: \"D-1\"\nmilestone: M1\nstate: {state}\ntitle: X\n---\n# D-1 — X\n\nThe result goes to [the folder](../../docs/later/README.md) and [a heading](../../docs/guide.md#nope).\n"
+        )
+    };
+    let link = "records/tasks/d-1-x.md:9  S-6  no file docs/later/README.md";
+    for state in ["open", "claimed"] {
+        write(root, "records/tasks/d-1-x.md", &task(state));
+        let text = repo(root, &["check"]).1;
+        assert!(!text.contains(link), "{state}\n{text}");
+        assert!(
+            text.contains("records/tasks/d-1-x.md:9  S-6  no heading #nope in docs/guide.md"),
+            "{text}"
+        );
+    }
+    write(root, "records/tasks/d-1-x.md", &task("done"));
+    let text = repo(root, &["check"]).1;
+    assert!(text.contains(link), "{text}");
+}

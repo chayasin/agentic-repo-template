@@ -82,11 +82,11 @@ fn done_finds_a_task_in_its_range_folder_and_the_range_map_lists_it() {
 fn a_question_is_filed_by_range_with_its_answer_in_a_month_page() {
     let dir = records();
     let root = dir.path();
-    ok(root, &["ask", "Which?"]);
+    asked(root, "Which?");
     let made = run(root, &["request"], Some("blue\n"));
     let request = written(&text(&made.stdout));
-    let day = request.rsplit('/').next().expect("n")[..10].replace('-', "");
-    let name = format!("R-{day}-1");
+    let date = request.rsplit('/').next().expect("n")[..10].to_owned();
+    let name = format!("R-{}-1", date.replace('-', ""));
     let name = name.as_str();
     ok(root, &["answer", "Q-1", name, "Blue", "D-1"]);
     let readme = fs::read_to_string(root.join("records/questions/README.md")).expect("readme");
@@ -275,11 +275,11 @@ fn an_answer_with_a_link_is_rebased_into_the_month_page() {
     let root = dir.path();
     write(root, "docs/guide.md", "# G\n");
     commit(root);
-    ok(root, &["ask", "Linked?"]);
+    asked(root, "Linked?");
     let made = run(root, &["request"], Some("yes\n"));
     let request = written(&text(&made.stdout));
-    let day = request.rsplit('/').next().expect("n")[..10].replace('-', "");
-    let name = format!("R-{day}-1");
+    let date = request.rsplit('/').next().expect("n")[..10].to_owned();
+    let name = format!("R-{}-1", date.replace('-', ""));
     let name = name.as_str();
     ok(
         root,
@@ -291,16 +291,17 @@ fn an_answer_with_a_link_is_rebased_into_the_month_page() {
             "[t](../../../tasks/README.md)",
         ],
     );
-    let page = fs::read_to_string(root.join("records/questions/answered-2026-11.md"))
-        .or_else(|_| {
-            let all = crate::support::files_in(&root.join("records/questions"));
-            let p = all
-                .iter()
-                .find(|p| p.to_string_lossy().contains("answered-"))
-                .expect("page");
-            fs::read_to_string(p)
-        })
-        .expect("page");
+    let page =
+        fs::read_to_string(root.join(format!("records/questions/answered-{}.md", &date[..7])))
+            .or_else(|_| {
+                let all = crate::support::files_in(&root.join("records/questions"));
+                let p = all
+                    .iter()
+                    .find(|p| p.to_string_lossy().contains("answered-"))
+                    .expect("page");
+                fs::read_to_string(p)
+            })
+            .expect("page");
     assert!(page.contains("[g](../../docs/guide.md)"), "{page}");
     assert!(page.contains("[t](../tasks/README.md)"), "{page}");
 }
@@ -320,6 +321,11 @@ fn a_hand_made_sibling_stays_and_an_emptied_day_page_goes() {
     );
     let path = root.join("records/tasks/d/0-999/0-99/d-2-soon.md");
     let text = fs::read_to_string(&path).expect("t");
+    let year = text
+        .split("done: \"")
+        .nth(1)
+        .map(|d| d[..4].to_owned())
+        .expect("year");
     fs::write(
         &path,
         text.replace("state: \"done\"", "state: \"open\"")
@@ -329,7 +335,7 @@ fn a_hand_made_sibling_stays_and_an_emptied_day_page_goes() {
     commit(root);
     repo(root, &["lists"]);
     assert!(root.join("records/tasks/m1-design-notes.md").exists());
-    assert!(!root.join("records/tasks/done/2026").exists());
+    assert!(!root.join(format!("records/tasks/done/{year}")).exists());
 }
 
 #[test]
@@ -338,7 +344,7 @@ fn an_open_questions_links_are_rebased_into_the_readme_and_a_link_above_the_root
     let root = dir.path();
     write(root, "docs/guide.md", "# G\n");
     commit(root);
-    ok(root, &["ask", "Open one"]);
+    asked(root, "Open one");
     let path = root.join("records/questions/0-999/0-99/q-1-open-one.md");
     let text = fs::read_to_string(&path).expect("q");
     let linked = text.replacen(

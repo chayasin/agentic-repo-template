@@ -46,7 +46,7 @@ pub fn want(ctx: &Ctx, area: &str, said: &Said) -> Result<Written, String> {
     if !AREA.is_match(area) {
         return Err(format!("the area {area} is not lowercase kebab-case"));
     }
-    let slug = text::slug_of(said.words)?;
+    let slug = text::slug_of(said.words, ctx.settings.filing.max_slug)?;
     let number = file::next_number(ctx);
     let id = format!("RQ-{number}");
     let fields: Fields = vec![

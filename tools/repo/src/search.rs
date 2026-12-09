@@ -15,6 +15,13 @@ pub struct Filter {
     pub under: Option<String>,
 }
 
+pub fn words_and_flags(args: &[String]) -> (String, &[String]) {
+    match args.first() {
+        Some(first) if !first.starts_with("--") => (first.clone(), &args[1..]),
+        _ => (String::new(), args),
+    }
+}
+
 const LIMIT: usize = 10;
 
 fn latin_only(words: &str) -> bool {
@@ -85,7 +92,42 @@ fn run(db: &Connection, words: &str, filter: &Filter, joiner: &str) -> rusqlite:
     rows.collect()
 }
 
+fn listed(db: &Connection, filter: &Filter) -> rusqlite::Result<Vec<Hit>> {
+    let mut wheres = vec!["1 = 1"];
+    let mut args = Vec::new();
+    for (column, value) in [("f.kind", &filter.kind), ("f.status", &filter.status)] {
+        if let Some(v) = value {
+            wheres.push(column);
+            args.push(v.clone());
+        }
+    }
+    let mut sql = String::from(
+        "SELECT s.path, min(s.line), s.heading FROM sections s JOIN files f ON f.path = s.path WHERE 1 = 1",
+    );
+    for column in wheres.iter().skip(1) {
+        sql.push_str(&format!(" AND {column} = ?"));
+    }
+    if let Some(under) = &filter.under {
+        sql.push_str(" AND substr(s.path, 1, length(?)) = ?");
+        args.extend([under.clone(), under.clone()]);
+    }
+    sql.push_str(" GROUP BY s.path ORDER BY s.path");
+    let mut statement = db.prepare(&sql)?;
+    let rows = statement.query_map(params_from_iter(args), |r| {
+        Ok(Hit {
+            path: r.get(0)?,
+            line: r.get(1)?,
+            heading: r.get(2)?,
+            snippet: String::new(),
+        })
+    })?;
+    rows.collect()
+}
+
 pub fn find(db: &Connection, words: &str, filter: &Filter) -> rusqlite::Result<Vec<Hit>> {
+    if words.trim().is_empty() {
+        return listed(db, filter);
+    }
     let all = run(db, words, filter, " ")?;
     if all.is_empty() {
         run(db, words, filter, " OR ")

@@ -1,6 +1,8 @@
 use rayon::prelude::*;
+use std::collections::HashSet;
 use std::fs::{self, DirEntry};
 use std::path::Path;
+use std::process::Command;
 use std::time::UNIX_EPOCH;
 
 pub struct Entry {
@@ -52,7 +54,38 @@ fn join(folder: &str, name: &str) -> String {
     }
 }
 
-fn walk_folder(root: &Path, folder: &str, skipped: &[String]) -> Tree {
+fn ignored(root: &Path) -> HashSet<String> {
+    let out = Command::new("git")
+        .args([
+            "ls-files",
+            "--others",
+            "--ignored",
+            "--exclude-standard",
+            "--directory",
+            "-z",
+        ])
+        .current_dir(root)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_INDEX_FILE")
+        .env_remove("GIT_WORK_TREE")
+        .output();
+    match out {
+        Ok(o) if o.status.success() => o
+            .stdout
+            .split(|b| *b == 0)
+            .filter(|p| !p.is_empty())
+            .map(|p| String::from_utf8_lossy(p).trim_end_matches('/').to_owned())
+            .collect(),
+        _ => HashSet::new(),
+    }
+}
+
+struct Skip<'a> {
+    names: &'a [String],
+    ignored: HashSet<String>,
+}
+
+fn walk_folder(root: &Path, folder: &str, skip: &Skip) -> Tree {
     let Ok(read) = fs::read_dir(root.join(folder)) else {
         return Tree::default();
     };
@@ -61,7 +94,7 @@ fn walk_folder(root: &Path, folder: &str, skipped: &[String]) -> Tree {
     let mut files = Vec::new();
     for dirent in read.flatten() {
         let name = dirent.file_name().to_string_lossy().into_owned();
-        if skipped.contains(&name) {
+        if skip.names.contains(&name) || skip.ignored.contains(&join(folder, &name)) {
             continue;
         }
         match dirent.file_type() {
@@ -76,7 +109,7 @@ fn walk_folder(root: &Path, folder: &str, skipped: &[String]) -> Tree {
         .collect();
     let nested: Vec<Tree> = inner
         .par_iter()
-        .map(|f| walk_folder(root, f, skipped))
+        .map(|f| walk_folder(root, f, skip))
         .collect();
     here.folders.extend(inner);
     for tree in nested {
@@ -87,7 +120,11 @@ fn walk_folder(root: &Path, folder: &str, skipped: &[String]) -> Tree {
 }
 
 pub fn walk(root: &Path, skipped: &[String]) -> Tree {
-    let mut tree = walk_folder(root, "", skipped);
+    let skip = Skip {
+        names: skipped,
+        ignored: ignored(root),
+    };
+    let mut tree = walk_folder(root, "", &skip);
     tree.files.par_sort_unstable_by(|a, b| a.path.cmp(&b.path));
     tree.folders.sort_unstable();
     tree

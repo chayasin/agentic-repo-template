@@ -23,8 +23,18 @@ fn headings(repo: &Repo) -> rusqlite::Result<HashMap<String, HashSet<String>>> {
     Ok(found)
 }
 
+fn unfinished_tasks(repo: &Repo) -> rusqlite::Result<HashSet<String>> {
+    let prefix = format!("{}/%", crate::lists::bare(&repo.settings.places.tasks));
+    let mut statement = repo.db.prepare(
+        "SELECT path FROM fields WHERE key = 'state' AND value != 'done' AND path LIKE ?1",
+    )?;
+    let rows = statement.query_map([prefix], |r| r.get::<_, String>(0))?;
+    rows.collect()
+}
+
 pub fn check(repo: &Repo) -> rusqlite::Result<Vec<Problem>> {
     let anchors = headings(repo)?;
+    let unfinished = unfinished_tasks(repo)?;
     let mut statement = repo.db.prepare(
         "SELECT l.path, l.target, l.anchor, l.line FROM links l JOIN files f ON f.path = l.path WHERE f.kind != 'owner' AND l.path LIKE '%.md'",
     )?;
@@ -45,7 +55,7 @@ pub fn check(repo: &Repo) -> rusqlite::Result<Vec<Problem>> {
         }
         let message =
             if !repo.files.contains(target.as_str()) && !repo.folders.contains(target.as_str()) {
-                Some(format!("no file {target}"))
+                (!unfinished.contains(&path)).then(|| format!("no file {target}"))
             } else if !anchor.is_empty()
                 && target.ends_with(".md")
                 && !anchors.get(&target).is_some_and(|h| h.contains(&anchor))

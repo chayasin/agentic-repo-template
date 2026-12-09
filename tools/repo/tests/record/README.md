@@ -6,6 +6,9 @@ Each test makes a temporary git repo with the real settings and generated lists,
 |---|---|
 | [main.rs](main.rs) | The test crate: its modules |
 | [support.rs](support.rs) | The repo, the binary run with and without stdin, git |
+| [answers.rs](answers.rs) | `capture-answers` filing the question tool's questions and chosen answers from the response or the input, and its hook script exiting 0 |
+| [slugs.rs](slugs.rs) | A 300-character title: the file name's slug is cut at a word, the header keeps the title |
+| [fallback.rs](fallback.rs) | The fallback inbox: put back on a failed flush, a late line kept, a leftover private copy folded in, the notice |
 | [fast.rs](fast.rs) | `just check all <message>` runs only the structure check when every staged path is a record, and all of it otherwise |
 | [requests.rs](requests.rs) | `request`: a message appended to its session's file word for word, the maps and the commit; the hook's JSON, and a main that is not clean; empty words refused |
 | [tasks.rs](tasks.rs) | `task` and `done`: the header, the closing, the refusals |

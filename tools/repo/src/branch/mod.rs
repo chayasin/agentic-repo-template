@@ -3,6 +3,7 @@ pub mod git;
 mod land;
 pub mod lock;
 pub mod names;
+mod rebase;
 pub mod records;
 mod release;
 mod report;
@@ -28,12 +29,25 @@ impl Ctx {
     }
 }
 
-pub fn just_check(cwd: &Path) -> bool {
-    Command::new("just")
+const TAIL_LINES: usize = 40;
+
+pub fn just_check(cwd: &Path) -> Result<(), String> {
+    let out = Command::new("just")
         .arg("check")
         .current_dir(cwd)
-        .status()
-        .is_ok_and(|s| s.success())
+        .output()
+        .map_err(|e| format!("just check could not run: {e}"))?;
+    if out.status.success() {
+        return Ok(());
+    }
+    let all = format!(
+        "{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let lines: Vec<&str> = all.lines().collect();
+    let tail = &lines[lines.len().saturating_sub(TAIL_LINES)..];
+    Err(tail.join("\n"))
 }
 
 const USAGE: &str = "abandon <task ID> | start <task ID> [feature|fix|docs|chore] | hotfix <task ID> <X.Y> | review <task ID> approve|changes \"<notes>\" | land <task ID> \"<the result in one line>\" | release <X.Y.Z | X.Y.Z-rc.N> | branches";
@@ -77,12 +91,39 @@ fn branches(ctx: &Ctx) -> Result<String, String> {
     Ok(lines.join("\n"))
 }
 
-fn landed(l: &land::Landed) -> String {
+fn landed(id: &str, l: &land::Landed) -> String {
     let picked = l
         .picked
         .as_ref()
         .map_or(String::new(), |p| format!(", picked onto main as {p}"));
-    format!("{} landed on {} as {}{picked}", l.branch, l.onto, l.commit)
+    format!(
+        "{} landed on {} as {}{picked}\nlanded {id} as {}",
+        l.branch, l.onto, l.commit, l.commit
+    )
+}
+
+fn land_command(here: &Path, args: &[String]) -> Result<String, String> {
+    let id = arg(args, 0).map_err(|e| not_landed(&e))?;
+    let result = arg(args, 1).map_err(|e| not_landed(&e))?;
+    let ctx = Ctx::open(&git::main_tree(here)).map_err(|e| not_landed(&e))?;
+    match land::land(&ctx, id, result) {
+        Ok(done) => Ok(landed(id, &done)),
+        Err(land::Failure::Before(why)) => Err(not_landed(&why)),
+        Err(land::Failure::After { commit, onto, why }) => {
+            let (step, output) = why.split_once('\n').unwrap_or((&why, ""));
+            Err(format!(
+                "failed step: closing {id}: {step}\n{output}\nlanded {id} as {commit} on {onto}, but closing the task failed; finish it with just done {id} \"<result>\" once the cause above is fixed"
+            ))
+        }
+    }
+}
+
+fn not_landed(why: &str) -> String {
+    let (step, output) = why.split_once('\n').unwrap_or((why, ""));
+    if output.trim().is_empty() {
+        return format!("not landed: {step}");
+    }
+    format!("failed step: {step}\n{output}\nnot landed: {step}")
 }
 
 fn execute(command: &str, args: &[String]) -> Result<String, String> {
@@ -98,12 +139,7 @@ fn execute(command: &str, args: &[String]) -> Result<String, String> {
         "hotfix" => {
             start::hotfix(&Ctx::open(&here)?, arg(args, 0)?, arg(args, 1)?).map(|s| started(&s))
         }
-        "land" => land::land(
-            &Ctx::open(&git::main_tree(&here))?,
-            arg(args, 0)?,
-            arg(args, 1)?,
-        )
-        .map(|l| landed(&l)),
+        "land" => land_command(&here, args),
         "review" => review::review(
             &Ctx::open(&git::main_tree(&here))?,
             arg(args, 0)?,

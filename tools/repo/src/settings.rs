@@ -60,6 +60,12 @@ pub struct TaskSettings {
     pub milestones: Vec<Milestone>,
 }
 
+const MIN_SLUG: usize = 10;
+
+fn default_max_slug() -> usize {
+    60
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Filing {
@@ -67,6 +73,8 @@ pub struct Filing {
     pub hundreds: u64,
     pub max_entries: usize,
     pub page_lines: usize,
+    #[serde(default = "default_max_slug")]
+    pub max_slug: usize,
     #[serde(default)]
     pub flat: bool,
 }
@@ -90,7 +98,15 @@ impl Settings {
     pub fn read(root: &Path) -> Result<Self, String> {
         let text = std::fs::read_to_string(root.join(SETTINGS_PATH))
             .map_err(|e| format!("{SETTINGS_PATH}: {e}"))?;
-        serde_yaml_ng::from_str(&text).map_err(|e| format!("{SETTINGS_PATH}: {e}"))
+        let settings: Self =
+            serde_yaml_ng::from_str(&text).map_err(|e| format!("{SETTINGS_PATH}: {e}"))?;
+        if settings.filing.max_slug < MIN_SLUG {
+            return Err(format!(
+                "{SETTINGS_PATH}: filing.maxSlug is {}, under the least of {MIN_SLUG}",
+                settings.filing.max_slug
+            ));
+        }
+        Ok(settings)
     }
 
     pub fn is_owner(&self, path: &str) -> bool {

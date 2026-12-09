@@ -75,10 +75,10 @@ fn a_record_command_is_refused_off_main_or_with_uncommitted_changes() {
     let dir = records();
     let root = dir.path();
     write(root, "docs/guide.md", "# Guide changed\n");
-    assert!(fails(root, &["ask", "Why"]).contains("uncommitted"));
+    assert!(refused_ask(root, "Why").contains("uncommitted"));
     git(root, &["checkout", "-q", "docs/guide.md"]);
     git(root, &["checkout", "-q", "-b", "feature/x"]);
-    assert!(fails(root, &["ask", "Why"]).contains("main checkout"));
+    assert!(refused_ask(root, "Why").contains("main checkout"));
     assert!(fails(root, &["task", "M1"]).contains("usage:"));
     assert_eq!(subject(root), "base");
 }

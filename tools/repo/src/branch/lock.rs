@@ -47,7 +47,7 @@ impl Lock {
 mod tests {
     use super::*;
     use std::io::{BufRead, BufReader};
-    use std::process::{Child, Command, Stdio};
+    use std::process::{Child, ChildStdout, Command, Stdio};
     use std::sync::atomic::{AtomicUsize, Ordering};
 
     const SHORT: Duration = Duration::from_millis(100);
@@ -58,7 +58,7 @@ mod tests {
         dir
     }
 
-    fn holder(dir: &Path, seconds: u64) -> Child {
+    fn holder(dir: &Path, seconds: u64) -> (Child, ChildStdout) {
         let mut child = Command::new(std::env::current_exe().expect("exe"))
             .args([
                 "--exact",
@@ -71,9 +71,16 @@ mod tests {
             .spawn()
             .expect("spawn");
         let out = child.stdout.take().expect("stdout");
-        let mut lines = BufReader::new(out).lines();
-        while lines.next().expect("line").expect("read") != "held" {}
-        child
+        let mut reader = BufReader::new(out);
+        let mut line = String::new();
+        while line.trim_end() != "held" {
+            line.clear();
+            assert!(
+                reader.read_line(&mut line).expect("read") > 0,
+                "no held line"
+            );
+        }
+        (child, reader.into_inner())
     }
 
     #[test]
@@ -107,7 +114,7 @@ mod tests {
     #[test]
     fn a_second_process_waits_while_the_first_holds_the_lock() {
         let dir = repo();
-        let mut child = holder(dir.path(), 1);
+        let (mut child, _out) = holder(dir.path(), 1);
         let refused = Lock::acquire_within(dir.path(), SHORT);
         assert!(refused.expect_err("held").contains("another command"));
         let started = Instant::now();
@@ -119,7 +126,7 @@ mod tests {
     #[test]
     fn a_killed_holders_lock_is_free_at_once() {
         let dir = repo();
-        let mut child = holder(dir.path(), 60);
+        let (mut child, _out) = holder(dir.path(), 60);
         assert!(Lock::acquire_within(dir.path(), SHORT).is_err());
         child.kill().expect("kill");
         child.wait().expect("wait");

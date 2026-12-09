@@ -65,7 +65,16 @@ pub fn append(path: &Path, text: &str) -> std::io::Result<()> {
     file.write_all(text.as_bytes())
 }
 
-fn kept(dir: Option<&Path>, text: &str) {
+pub fn keep_unread(dir: Option<&Path>, raw: &str) {
+    let unread = format!(
+        "{{\"at\":{},\"raw\":{}}}\n",
+        hook::quote(&text::now_utc()),
+        hook::quote(raw)
+    );
+    keep(dir, &unread);
+}
+
+pub fn keep(dir: Option<&Path>, text: &str) {
     let beside = dir.map(|d| d.join(FALLBACK));
     let elsewhere = std::env::temp_dir().join(FALLBACK);
     let placed = beside.is_some_and(|p| append(&p, text).is_ok());
@@ -83,7 +92,7 @@ const MACHINE: [&str; 6] = [
     "<local-command-caveat>",
 ];
 
-fn machine_made(prompt: &str) -> bool {
+pub fn machine_made(prompt: &str) -> bool {
     let start = prompt.trim_start();
     MACHINE.iter().any(|tag| start.starts_with(tag))
 }
@@ -104,7 +113,7 @@ pub fn capture(cwd: &Path, raw: &str) {
             hook::quote(&at),
             hook::quote(raw)
         );
-        return kept(dir.as_deref(), &unread);
+        return keep(dir.as_deref(), &unread);
     };
     if prompt.trim().is_empty() || machine_made(prompt) {
         return;
@@ -112,7 +121,7 @@ pub fn capture(cwd: &Path, raw: &str) {
     let text = line(get("session_id").unwrap_or(""), &at, prompt);
     let written = dir.as_ref().is_some_and(|d| store(d, &text).is_ok());
     if !written {
-        kept(dir.as_deref(), &text);
+        keep(dir.as_deref(), &text);
     }
 }
 
@@ -121,16 +130,4 @@ pub fn run() {
     let _ = std::io::stdin().lock().read_to_end(&mut raw);
     let here = std::env::current_dir().unwrap_or_default();
     capture(&here, &String::from_utf8_lossy(&raw));
-}
-
-pub fn fallback_notice(cwd: &Path) -> Option<String> {
-    let path = common_dir(cwd)?.join(FALLBACK);
-    let text = fs::read_to_string(&path).ok()?;
-    let lines = text.lines().filter(|l| !l.trim().is_empty()).count();
-    (lines > 0).then(|| {
-        format!(
-            "{lines} message(s) could not be captured or filed and wait in {}: file them by hand, then delete the file",
-            path.display()
-        )
-    })
 }

@@ -64,8 +64,9 @@ next *n: tools
 lists: tools
     @"{{repo}}" lists
 
-request: tools
-    @"{{repo}}" request
+[positional-arguments]
+request *flags: tools
+    @"{{repo}}" request "$@"
 
 [positional-arguments]
 adr title: tools

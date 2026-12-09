@@ -1,5 +1,5 @@
 use super::names::{Branch, parse};
-use super::{Ctx, git, just_check, records};
+use super::{Ctx, git, records};
 use std::path::{Path, PathBuf};
 
 pub struct Landed {
@@ -9,15 +9,19 @@ pub struct Landed {
     pub picked: Option<String>,
 }
 
-pub(super) fn branch_of(ctx: &Ctx, id: &str) -> Result<(String, Branch), String> {
-    let mut found: Vec<(String, Branch)> = git::local_branches(&ctx.root)?
+pub(super) fn branches_of(ctx: &Ctx, id: &str) -> Result<Vec<(String, Branch)>, String> {
+    Ok(git::local_branches(&ctx.root)?
         .into_iter()
         .map(|name| {
             let branch = parse(&name, &ctx.settings.branches);
             (name, branch)
         })
         .filter(|(_, b)| b.id() == Some(id))
-        .collect();
+        .collect())
+}
+
+pub(super) fn branch_of(ctx: &Ctx, id: &str) -> Result<(String, Branch), String> {
+    let mut found = branches_of(ctx, id)?;
     if found.len() != 1 {
         return Err(format!(
             "{id} needs exactly one work or hotfix branch; found {}",
@@ -34,7 +38,7 @@ fn scratch() -> PathBuf {
     std::env::temp_dir().join(format!("land-{}-{nanos}", std::process::id()))
 }
 
-fn with_tree<T>(
+pub(super) fn with_tree<T>(
     ctx: &Ctx,
     branch: &str,
     work: impl FnOnce(&Path) -> Result<T, String>,
@@ -49,30 +53,6 @@ fn with_tree<T>(
     let _ = git::run(&ctx.root, &["worktree", "remove", "--force", &text]);
     let _ = std::fs::remove_dir_all(&path);
     result
-}
-
-fn rebase_and_check(ctx: &Ctx, branch: &str, onto: &str) -> Result<(), String> {
-    with_tree(ctx, branch, |path| {
-        if !git::is_clean(path) {
-            return Err(format!(
-                "{branch} has uncommitted changes in {}",
-                path.display()
-            ));
-        }
-        let before = git::text(path, &["rev-parse", "HEAD"]);
-        if !git::ok(path, &["rebase", "-q", onto]) {
-            git::ok(path, &["rebase", "--abort"]);
-            return Err(format!(
-                "{branch} does not rebase cleanly onto {onto}; rebase it in {}, then land",
-                path.display()
-            ));
-        }
-        super::review::carry_approval(path, &before);
-        if !just_check(path) {
-            return Err(format!("just check fails on {branch}; fix it, then land"));
-        }
-        Ok(())
-    })
 }
 
 fn squash(ctx: &Ctx, branch: &str, onto: &str, message: &str) -> Result<String, String> {
@@ -152,7 +132,24 @@ fn close_out(ctx: &Ctx, id: &str, result: &str, name: &str) -> Result<(), String
     git::run(&ctx.root, &["branch", "-D", "-q", name]).map(|_| ())
 }
 
-pub fn land(ctx: &Ctx, id: &str, result: &str) -> Result<Landed, String> {
+pub enum Failure {
+    Before(String),
+    After {
+        commit: String,
+        onto: String,
+        why: String,
+    },
+}
+
+struct Squashed {
+    _lock: super::lock::Lock,
+    name: String,
+    onto: String,
+    hotfix: bool,
+    commit: String,
+}
+
+fn squashed(ctx: &Ctx, id: &str) -> Result<Squashed, String> {
     records::on_clean_main(ctx)?;
     let task = records::find_task(ctx, id)?;
     let (name, branch) = branch_of(ctx, id)?;
@@ -162,23 +159,40 @@ pub fn land(ctx: &Ctx, id: &str, result: &str) -> Result<Landed, String> {
         _ => ctx.settings.branches.main.clone(),
     };
     super::review::require_approval(ctx, id, &name)?;
-    rebase_and_check(ctx, &name, &onto)?;
-    let _lock = super::lock::Lock::acquire(&ctx.root)?;
+    super::rebase::rebase_and_check(ctx, &name, &onto)?;
+    let lock = super::lock::Lock::acquire(&ctx.root)?;
     still_current(ctx, &name, &onto)?;
     super::review::require_approval(ctx, id, &name)?;
     let message = format!("{} {}\n\nTask: {}", task.id, task.title, task.id);
     let commit = squash(ctx, &name, &onto, &message)?;
-    let picked = if hotfix {
-        Some(pick(ctx, &commit)?)
+    Ok(Squashed {
+        _lock: lock,
+        name,
+        onto,
+        hotfix,
+        commit,
+    })
+}
+
+pub fn land(ctx: &Ctx, id: &str, result: &str) -> Result<Landed, Failure> {
+    let done = squashed(ctx, id).map_err(Failure::Before)?;
+    let (commit, onto) = (done.commit.clone(), done.onto.clone());
+    let after = |why: String| Failure::After {
+        commit: commit.clone(),
+        onto: onto.clone(),
+        why,
+    };
+    let picked = if done.hotfix {
+        Some(pick(ctx, &commit).map_err(after)?)
     } else {
         None
     };
     let cited = picked.as_ref().map_or(commit.clone(), |p| {
         format!("{commit}, picked onto main as {p}")
     });
-    close_out(ctx, id, &format!("{result} ({cited})"), &name)?;
+    close_out(ctx, id, &format!("{result} ({cited})"), &done.name).map_err(after)?;
     Ok(Landed {
-        branch: name,
+        branch: done.name,
         commit,
         onto,
         picked,

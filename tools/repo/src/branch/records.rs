@@ -50,10 +50,13 @@ pub fn find_task(ctx: &Ctx, id: &str) -> Result<Task, String> {
         .ok_or_else(|| format!("no task {id}"))
 }
 
-pub fn open_task(ctx: &Ctx, id: &str) -> Result<Task, String> {
+pub fn startable_task(ctx: &Ctx, id: &str) -> Result<Task, String> {
     let task = find_task(ctx, id)?;
-    if task.state != "open" {
-        return Err(format!("{id} is {}; only an open task starts", task.state));
+    if task.state != "open" && task.state != "claimed" {
+        return Err(format!(
+            "{id} is {}; only an open or claimed task starts",
+            task.state
+        ));
     }
     Ok(task)
 }
@@ -122,7 +125,11 @@ pub fn free(ctx: &Ctx, task: &Task) -> Result<(), String> {
 }
 
 pub fn close(ctx: &Ctx, id: &str, result: &str) -> Result<(), String> {
-    crate::record::task::close(ctx, id, result, &crate::record::today()).map(|_| ())
+    let written = crate::record::task::close(ctx, id, result, &crate::record::today())?;
+    if !written.note.is_empty() {
+        eprintln!("warning: {id}{}", written.note);
+    }
+    Ok(())
 }
 
 pub fn record_paths(ctx: &Ctx) -> Vec<String> {

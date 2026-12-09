@@ -105,9 +105,15 @@ fn doc_content(text: &str) -> Content {
             s
         })
         .collect();
+    let status = ["status", "state"]
+        .map(|key| header_field(text, key))
+        .into_iter()
+        .chain([doc.status])
+        .find(|s| !s.is_empty())
+        .unwrap_or_default();
     Content {
         title,
-        status: doc.status,
+        status,
         sections,
         links: doc.links,
     }

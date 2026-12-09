@@ -40,6 +40,13 @@ fn land_refuses_a_branch_that_does_not_rebase_and_changes_nothing() {
         .repo(&r.root, &["land", "D-1", "x"])
         .expect_err("conflict");
     assert!(err.contains("does not rebase cleanly"), "{err}");
+    assert!(
+        err.trim_end()
+            .lines()
+            .last()
+            .is_some_and(|l| l.starts_with("not landed: ")),
+        "{err}"
+    );
     assert_eq!(git_in(&r.root, &["rev-parse", "main"]), main);
     assert_eq!(
         git_in(&r.root, &["rev-parse", "feature/d-1-add-the-button"]),
@@ -92,5 +99,97 @@ fn a_commit_added_during_the_check_is_not_landed_unreviewed() {
         .with_env(&r.root, &["land", "D-1", "x"], &[("STUB_MOVE", &path)])
         .expect_err("unreviewed");
     assert!(err.contains("has no approval"), "{err}");
+    assert_eq!(r.state("d-1-add-the-button.md"), "claimed");
+}
+
+const ADR: &str =
+    "---\nid: \"ADR-000N\"\nstatus: \"proposed\"\nsummary: \"S\"\n---\n# ADR-000N — S\n";
+
+fn with_adr(r: &crate::support::Repo, at: &std::path::Path, n: u8) {
+    let name = format!("docs/adr/000{n}-s.md");
+    let text = ADR.replace('N', &n.to_string());
+    crate::support::write(at, &name, &text);
+    r.repo(at, &["lists"]).expect("lists");
+    r.commit_in(at, &name, &text);
+}
+
+#[test]
+fn a_conflict_only_in_generated_lists_is_regenerated_and_the_approval_stays() {
+    let r = repo();
+    let tree = started(&r, "D-1");
+    with_adr(&r, &tree, 2);
+    with_adr(&r, &r.root, 3);
+    r.approve("D-1");
+    let out = r.repo(&r.root, &["land", "D-1", "x"]).expect("land");
+    assert!(out.contains("landed D-1 as"), "{out}");
+    assert_eq!(r.state("d-1-add-the-button.md"), "done");
+    let map = std::fs::read_to_string(r.root.join("docs/adr/README.md")).expect("map");
+    assert!(
+        map.contains("0002-s.md") && map.contains("0003-s.md"),
+        "{map}"
+    );
+    assert!(!map.contains("<<<<<<<"), "{map}");
+}
+
+#[test]
+fn a_conflict_in_a_generated_list_and_a_real_file_still_stops() {
+    let r = repo();
+    let tree = started(&r, "D-1");
+    with_adr(&r, &tree, 2);
+    r.commit_in(&tree, "src/app.ts", "export const app = 2;\n");
+    with_adr(&r, &r.root, 3);
+    r.commit_in(&r.root, "src/app.ts", "export const app = 3;\n");
+    r.approve("D-1");
+    let err = r.repo(&r.root, &["land", "D-1", "x"]).expect_err("stop");
+    assert!(err.contains("does not rebase cleanly"), "{err}");
+    assert_eq!(git_in(&tree, &["status", "--porcelain"]), "");
+    assert_eq!(r.state("d-1-add-the-button.md"), "claimed");
+}
+
+fn edit_intro(r: &crate::support::Repo, at: &std::path::Path, words: &str) {
+    let path = at.join("docs/adr/README.md");
+    let text = std::fs::read_to_string(&path).expect("read");
+    let text = text.replacen("# ADRs", &format!("# ADRs\n\n{words}"), 1);
+    r.commit_in(at, "docs/adr/README.md", &text);
+}
+
+fn last_line(text: &str) -> String {
+    text.trim_end().lines().last().unwrap_or("").to_owned()
+}
+
+#[test]
+fn both_sides_editing_a_generated_lists_intro_stops_and_lands_no_markers() {
+    let r = repo();
+    let tree = started(&r, "D-1");
+    with_adr(&r, &tree, 2);
+    edit_intro(&r, &tree, "Branch words.");
+    with_adr(&r, &r.root, 3);
+    edit_intro(&r, &r.root, "Main words.");
+    let main = git_in(&r.root, &["rev-parse", "main"]);
+    r.approve("D-1");
+    let err = r.repo(&r.root, &["land", "D-1", "x"]).expect_err("stop");
+    assert!(last_line(&err).starts_with("not landed: "), "{err}");
+    assert_eq!(git_in(&r.root, &["rev-parse", "main"]), main);
+    let map = std::fs::read_to_string(r.root.join("docs/adr/README.md")).expect("map");
+    assert!(!map.contains("<<<<<<<"), "{map}");
+    assert_eq!(git_in(&tree, &["status", "--porcelain"]), "");
+    assert_eq!(r.state("d-1-add-the-button.md"), "claimed");
+}
+
+#[test]
+fn the_approval_is_not_carried_when_the_real_diff_changed_in_a_regenerated_rebase() {
+    let r = repo();
+    r.commit_in(&r.root, "src/many.ts", "a\nb\nc\nd\ne\nf\ng\n");
+    let tree = started(&r, "D-1");
+    with_adr(&r, &tree, 2);
+    r.commit_in(&tree, "src/many.ts", "A\nb\nc\nd\ne\nf\ng\n");
+    with_adr(&r, &r.root, 3);
+    r.commit_in(&r.root, "src/many.ts", "a\nb\nC\nd\ne\nf\ng\n");
+    r.approve("D-1");
+    let err = r
+        .repo(&r.root, &["land", "D-1", "x"])
+        .expect_err("no carry");
+    assert!(err.contains("has no approval"), "{err}");
+    assert!(last_line(&err).starts_with("not landed: "), "{err}");
     assert_eq!(r.state("d-1-add-the-button.md"), "claimed");
 }
