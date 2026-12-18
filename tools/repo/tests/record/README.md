@@ -11,6 +11,7 @@ Each test makes a temporary git repo with the real settings and generated lists,
 | [fallback.rs](fallback.rs) | The fallback inbox: put back on a failed flush, a late line kept, a leftover private copy folded in, the notice |
 | [fast.rs](fast.rs) | `just check all <message>` runs only the structure check when every staged path is a record, and all of it otherwise |
 | [requests.rs](requests.rs) | `request`: a message appended to its session's file word for word, the maps and the commit; the hook's JSON, and a main that is not clean; empty words refused |
+| [repeats.rs](repeats.rs) | `request` refuses words identical to one of the last five messages, filed or waiting; `--again` records a real repeat; the hook records it and exits 0 |
 | [tasks.rs](tasks.rs) | `task` and `done`: the header, the closing, the refusals |
 | [filing.rs](filing.rs) | Tasks and questions filed by ID: the next ID across ranges, `done` finding a nested file, S-3 and S-5 on placement and letter, S-16, paged lists, `file-by-id` |
 | [questions.rs](questions.rs) | `ask` and `answer` with the owner's recorded message |

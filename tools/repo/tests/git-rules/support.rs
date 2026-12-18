@@ -32,6 +32,10 @@ pub fn git(root: &Path, args: &[&str]) {
     let status = Command::new("git")
         .args(args)
         .envs(NEUTRAL)
+        .env_remove("REPO_COMMIT_INDEX")
+        .env_remove("GIT_INDEX_FILE")
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
         .current_dir(root)
         .status()
         .expect("git");
@@ -81,6 +85,14 @@ pub fn committed(settings: &str, files: &[(&str, &str)]) -> TempDir {
 pub fn check(root: &Path, message: Option<&str>, head_ref: Option<&str>) -> Vec<String> {
     let mut command = Command::new(env!("CARGO_BIN_EXE_repo"));
     command.arg("check").envs(NEUTRAL).current_dir(root);
+    for name in [
+        "REPO_COMMIT_INDEX",
+        "GIT_INDEX_FILE",
+        "GIT_DIR",
+        "GIT_WORK_TREE",
+    ] {
+        command.env_remove(name);
+    }
     if let Some(text) = message {
         write(root, ".index/message.txt", text);
         command
@@ -106,6 +118,10 @@ pub fn all_lines(root: &Path) -> Vec<String> {
     let out = Command::new(env!("CARGO_BIN_EXE_repo"))
         .arg("check")
         .envs(NEUTRAL)
+        .env_remove("REPO_COMMIT_INDEX")
+        .env_remove("GIT_INDEX_FILE")
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
         .current_dir(root)
         .output()
         .expect("run");

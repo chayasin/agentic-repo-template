@@ -11,6 +11,10 @@ pub fn write(root: &Path, path: &str, text: &str) {
 pub fn repo(root: &Path, args: &[&str]) -> (bool, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_repo"))
         .args(args)
+        .env_remove("REPO_COMMIT_INDEX")
+        .env_remove("GIT_INDEX_FILE")
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
         .current_dir(root)
         .output()
         .expect("run");

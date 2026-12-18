@@ -17,7 +17,7 @@ flowchart LR
   branch --> checks["just check passes"]
   checks --> pr["Pull request"]
   pr --> agentreview["A review agent: findings fixed"]
-  agentreview --> merge["just land: squashed onto main, by the review agent"]
+  agentreview --> merge["just land: squashed onto main, by the coordinator"]
   merge --> close["just land closes the task; just release tags"]
 ```
 
@@ -27,7 +27,7 @@ flowchart LR
 |---|---|
 | [from-message-to-task.md](from-message-to-task.md) | 1. When the owner says something · 2. A task's life |
 | [checks-and-done.md](checks-and-done.md) | 3. The checks · 4. Changing a contract · 5. Definition of done |
-| [agents.md](agents.md) | 6. Agents, and scripts over steps |
+| [agents.md](agents.md) | 6. Agents: each role's lines for a brief, long jobs, builds and disk; scripts over steps |
 | [changing-docs-and-tree.md](changing-docs-and-tree.md) | 7. When a doc changes · 8. When the tree changes |
 | [code-review.md](code-review.md) | 9. Code review: a review agent, what it checks, in order; a finding |
 | [branches.md](branches.md) | 10. Branches, releases by tag, hotfixes, and what deploys to dev, uat and prod |

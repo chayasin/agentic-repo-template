@@ -77,8 +77,74 @@ fn a_change_in_the_owners_folder_needs_an_owner_approved_line() {
         found[0].starts_with("human_review/note.md  S-10  "),
         "{found:?}"
     );
+    git(root, &["add", "-A"]);
+    assert_eq!(check(root, Some("D-1 Do it\n"), None).len(), 1);
     let approved = "D-1 Do it\n\nOwner-Approved: records/requests/2026-11-26-ask.md\n";
     assert!(check(root, Some(approved), None).is_empty());
+}
+
+#[test]
+fn an_untracked_owner_file_does_not_block_a_commit_that_does_not_take_it() {
+    let dir = old_tree();
+    let root = dir.path();
+    write(root, "human_review/dropped.md", "new thought\n");
+    assert!(check(root, None, None).is_empty());
+    assert!(check(root, Some("records: R-1\n"), None).is_empty());
+    git(root, &["add", "human_review/dropped.md"]);
+    let found = check(root, Some("records: R-1\n"), None);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].starts_with("human_review/dropped.md  S-10  "));
+}
+
+#[test]
+fn a_partial_commit_of_a_record_passes_beside_an_owner_file_it_does_not_take() {
+    let dir = old_tree();
+    let root = dir.path();
+    let script = format!(
+        "#!/bin/sh\ni=\"${{GIT_INDEX_FILE:-}}\"; case \"$i\" in \"\"|/*) ;; *) i=\"$PWD/$i\";; esac\nenv -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE -u GIT_PREFIX REPO_COMMIT_INDEX=\"$i\" {} check --message \"$1\" | grep -q '  S-10  ' && exit 1\nexit 0\n",
+        env!("CARGO_BIN_EXE_repo")
+    );
+    write(root, ".git/hooks/commit-msg", &script);
+    let hook = root.join(".git/hooks/commit-msg");
+    fs::set_permissions(&hook, std::os::unix::fs::PermissionsExt::from_mode(0o755)).expect("chmod");
+    write(root, "human_review/dropped.md", "new thought\n");
+    write(root, "records/a.md", "a\n");
+    git(root, &["add", "records/a.md"]);
+    git(
+        root,
+        &["commit", "-q", "-m", "records: a", "--", "records/a.md"],
+    );
+    git(root, &["add", "human_review/dropped.md"]);
+    assert!(!tries(
+        root,
+        &[
+            "commit",
+            "-q",
+            "-m",
+            "takes it",
+            "--",
+            "human_review/dropped.md"
+        ]
+    ));
+}
+
+fn tries(root: &std::path::Path, args: &[&str]) -> bool {
+    std::process::Command::new("git")
+        .args(args)
+        .current_dir(root)
+        .env_remove("REPO_COMMIT_INDEX")
+        .env_remove("GIT_INDEX_FILE")
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_AUTHOR_NAME", "t")
+        .env("GIT_AUTHOR_EMAIL", "t@t")
+        .env("GIT_COMMITTER_NAME", "t")
+        .env("GIT_COMMITTER_EMAIL", "t@t")
+        .output()
+        .expect("git")
+        .status
+        .success()
 }
 
 #[test]
@@ -117,4 +183,36 @@ fn a_session_requests_file_may_grow_by_whole_sections_only() {
     assert_eq!(messages(&check(root, None, None)), said);
     write(root, FILE, &grown.replace("messages: 2", "messages: 3"));
     assert_eq!(messages(&check(root, None, None)), said);
+}
+
+fn s10_with_index(root: &std::path::Path, index: &std::path::Path) -> String {
+    write(root, ".index/message.txt", "records: R-1\n");
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_repo"))
+        .args(["check", "--message"])
+        .arg(root.join(".index/message.txt"))
+        .current_dir(root)
+        .env("REPO_COMMIT_INDEX", index)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .output()
+        .expect("run");
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter(|l| l.contains("  S-10  "))
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+#[test]
+fn a_commit_index_from_another_repository_is_ignored_and_the_repos_own_is_read() {
+    let foreign = old_tree();
+    write(foreign.path(), "human_review/note.md", "edited\n");
+    git(foreign.path(), &["add", "-A"]);
+    let own = old_tree();
+    let root = own.path();
+    let ignored = s10_with_index(root, &foreign.path().join(".git/index"));
+    assert_eq!(ignored, "", "{ignored}");
+    write(root, "human_review/note.md", "edited here\n");
+    git(root, &["add", "-A"]);
+    let read = s10_with_index(root, &root.join(".git/index"));
+    assert!(read.contains("human_review/note.md"), "{read}");
 }

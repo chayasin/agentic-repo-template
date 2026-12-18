@@ -27,7 +27,7 @@ fn imported(repo: &Repo, parts: &[String], target: &str) -> Option<String> {
     }
 }
 
-fn allowed(repo: &Repo, part: &str) -> Vec<String> {
+pub fn allowed(repo: &Repo, part: &str) -> Vec<String> {
     let table = &repo.settings.structure.imports.allowed;
     let list = table.get(part).and_then(|v| v.as_sequence());
     list.map(|l| {

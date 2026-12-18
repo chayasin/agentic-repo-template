@@ -40,6 +40,7 @@ test:
 [positional-arguments]
 check part="all" message="":
     @fast=no; if [ "$1" = "all" ] && [ -n "$2" ] && just tools && "{{repo}}" tool-untouched 2>/dev/null; then fast=yes; fi; if { [ "$1" = "all" ] && [ "$fast" = "no" ]; } || [ "$1" = "rust" ]; then cd tools/repo && cargo fmt --check && ./cargo.sh clippy --release --quiet --all-targets -- -D warnings && ./cargo.sh test --release --quiet && ./cargo.sh build --release --quiet; fi
+    @if [ "$1" = "all" ] || [ "$1" = "contracts" ]; then just tools && "{{repo}}" contracts; fi
     @if [ "$1" = "slow" ]; then cd tools/repo && ./cargo.sh test --release --quiet -- --ignored; fi
     @if [ "$1" = "all" ] || [ "$1" = "structure" ]; then just tools && if [ -n "$2" ]; then "{{repo}}" check --message "$2"; else "{{repo}}" check; fi; fi
 
@@ -127,6 +128,10 @@ land id result: tools
 [positional-arguments]
 review id verdict notes="": tools
     @"{{repo}}" review "$1" "$2" "$3"
+
+[positional-arguments]
+reapprove id why: tools
+    @"{{repo}}" reapprove "$1" "$2"
 
 [positional-arguments]
 release version: tools

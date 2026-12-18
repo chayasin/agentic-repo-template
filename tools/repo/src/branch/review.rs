@@ -1,4 +1,5 @@
-use super::land::branch_of;
+use super::changes::Changes;
+use super::land::{branch_of, onto_of};
 use super::{Ctx, git};
 
 const REF: &str = "review";
@@ -29,6 +30,91 @@ pub fn review(ctx: &Ctx, id: &str, verdict: &str, notes: &str) -> Result<String,
     Ok(format!("{name} at {short}: {verdict}"))
 }
 
+fn own_commits(ctx: &Ctx, name: &str, commit: &str) -> Vec<String> {
+    let log = git::text(
+        &ctx.root,
+        &[
+            "reflog",
+            "show",
+            "--format=%H",
+            &format!("refs/heads/{name}"),
+        ],
+    );
+    let mut seen = Vec::new();
+    for old in log.lines().filter(|l| *l != commit) {
+        if !seen.iter().any(|s| s == old) {
+            seen.push(old.to_owned());
+        }
+    }
+    seen
+}
+
+fn earlier_approval(
+    changes: &Changes,
+    candidates: &[String],
+    commit: &str,
+    base: &str,
+) -> Option<(String, String)> {
+    let root = &changes.ctx.root;
+    candidates
+        .iter()
+        .filter(|old| verdict_of(changes.ctx, old) == "approve")
+        .filter(|old| !git::ok(root, &["merge-base", "--is-ancestor", old, commit]))
+        .find(|old| {
+            let old_base = git::text(root, &["merge-base", old, commit]);
+            !old_base.is_empty() && changes.same((&old_base, old), (base, commit))
+        })
+        .map(|old| {
+            let note = git::text(root, &["notes", "--ref", REF, "show", old]);
+            (old.clone(), note)
+        })
+}
+
+pub fn reapprove(ctx: &Ctx, id: &str, why: &str) -> Result<String, String> {
+    if why.trim().is_empty() {
+        return Err("usage: reapprove <task ID> \"<what changed in the rebase and why>\"".into());
+    }
+    let (name, branch) = branch_of(ctx, id)?;
+    let commit = head(ctx, &name)?;
+    if verdict_of(ctx, &commit) == "approve" {
+        return Err(format!("{name} at {} is approved already", &commit[..7]));
+    }
+    let base = git::run(&ctx.root, &["merge-base", &commit, &onto_of(ctx, &branch)])?;
+    let refused = || {
+        format!(
+            "no approved commit of {id} has the same changes as {name} at {}; its diff changed beyond a rebase, so a reviewer runs just review {id} approve \"<notes>\"",
+            &commit[..7]
+        )
+    };
+    let changes = Changes {
+        ctx,
+        excluded: crate::lists::generated(&ctx.root)?
+            .iter()
+            .map(|p| format!(":(exclude){p}"))
+            .collect(),
+    };
+    let own = own_commits(ctx, &name, &commit);
+    let (old, note) = earlier_approval(&changes, &own, &commit, &base).ok_or_else(refused)?;
+    let carried = format!(
+        "{note}\nreapproved at {}, from {}: {why}",
+        &commit[..7],
+        &old[..7]
+    );
+    git::run(
+        &ctx.root,
+        &["notes", "--ref", REF, "add", "-f", "-m", &carried, &commit],
+    )?;
+    Ok(format!(
+        "{name} at {}: approve, carried from {}",
+        &commit[..7],
+        &old[..7]
+    ))
+}
+
+pub(super) fn approved(ctx: &Ctx, name: &str) -> bool {
+    head(ctx, name).is_ok_and(|commit| verdict_of(ctx, &commit) == "approve")
+}
+
 pub fn carry_approval(tree: &std::path::Path, before: &str) {
     let after = git::text(tree, &["rev-parse", "HEAD"]);
     if after != before {
@@ -45,7 +131,7 @@ pub fn require_approval(ctx: &Ctx, id: &str, name: &str) -> Result<(), String> {
             &commit[..7]
         )),
         _ => Err(format!(
-            "{name} at {} has no approval; a reviewer runs just review {id} approve \"<notes>\" first (a new commit needs a new review)",
+            "{name} at {} has no approval; a reviewer runs just review {id} approve \"<notes>\" first (a new commit needs a new review; after a rebase that only resolved a conflict, just reapprove {id} \"<why>\")",
             &commit[..7]
         )),
     }

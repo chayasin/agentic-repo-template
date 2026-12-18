@@ -2,19 +2,19 @@ use crate::support::*;
 use std::fs;
 use std::path::Path;
 
-fn capture(root: &Path, json: &str) {
+pub(crate) fn capture(root: &Path, json: &str) {
     let out = run(root, &["capture"], Some(json));
     assert!(out.status.success(), "{}", text(&out.stderr));
     assert_eq!(text(&out.stdout), "");
 }
 
-fn flush(root: &Path) -> String {
+pub(crate) fn flush(root: &Path) -> String {
     let out = run(root, &["request", "--flush"], None);
     assert!(out.status.success(), "{}", text(&out.stderr));
     text(&out.stderr)
 }
 
-fn inbox(root: &Path) -> String {
+pub(crate) fn inbox(root: &Path) -> String {
     let mut names: Vec<_> = fs::read_dir(root.join(".git/repo-inbox"))
         .into_iter()
         .flatten()
@@ -29,7 +29,7 @@ fn inbox(root: &Path) -> String {
         .collect()
 }
 
-fn day_files(root: &Path) -> Vec<String> {
+pub(crate) fn day_files(root: &Path) -> Vec<String> {
     let all = git(root, &["ls-files", "records/requests"]);
     all.lines()
         .filter(|l| l.contains("-day.md"))

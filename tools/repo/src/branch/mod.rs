@@ -1,4 +1,7 @@
 mod abandon;
+mod changes;
+mod current;
+mod diffparse;
 pub mod git;
 mod land;
 pub mod lock;
@@ -50,7 +53,7 @@ pub fn just_check(cwd: &Path) -> Result<(), String> {
     Err(tail.join("\n"))
 }
 
-const USAGE: &str = "abandon <task ID> | start <task ID> [feature|fix|docs|chore] | hotfix <task ID> <X.Y> | review <task ID> approve|changes \"<notes>\" | land <task ID> \"<the result in one line>\" | release <X.Y.Z | X.Y.Z-rc.N> | branches";
+const USAGE: &str = "abandon <task ID> | start <task ID> [feature|fix|docs|chore] | hotfix <task ID> <X.Y> | review <task ID> approve|changes \"<notes>\" | reapprove <task ID> \"<what the rebase changed, and why>\" | land <task ID> \"<the result in one line>\" | release <X.Y.Z | X.Y.Z-rc.N> | branches";
 
 fn arg(args: &[String], at: usize) -> Result<&str, String> {
     args.get(at)
@@ -80,12 +83,16 @@ fn branches(ctx: &Ctx) -> Result<String, String> {
             } else {
                 format!(" {}", r.task)
             };
+            let approved = if r.approved { ", approved" } else { "" };
             let flags = if r.flags.is_empty() {
                 String::new()
             } else {
                 format!("  ! {}", r.flags.join("; "))
             };
-            format!("{:<48} {}{task}, {} d{flags}", r.name, r.kind, r.age_days)
+            format!(
+                "{:<48} {}{task}, {} d{approved}{flags}",
+                r.name, r.kind, r.age_days
+            )
         })
         .collect();
     Ok(lines.join("\n"))
@@ -146,6 +153,11 @@ fn execute(command: &str, args: &[String]) -> Result<String, String> {
             arg(args, 1)?,
             args.get(2).map_or("", String::as_str),
         ),
+        "reapprove" => review::reapprove(
+            &Ctx::open(&git::main_tree(&here))?,
+            arg(args, 0)?,
+            arg(args, 1)?,
+        ),
         "abandon" => abandon::abandon(&Ctx::open(&git::main_tree(&here))?, arg(args, 0)?),
         "release" => release::release(&Ctx::open(&here)?, arg(args, 0)?)
             .map(|(tag, n)| format!("tagged {tag}, {n} task(s); push it when the owner asks")),
@@ -155,7 +167,14 @@ fn execute(command: &str, args: &[String]) -> Result<String, String> {
 
 pub fn dispatch(command: &str, args: &[String]) -> Option<i32> {
     if ![
-        "start", "hotfix", "land", "review", "release", "branches", "abandon",
+        "start",
+        "hotfix",
+        "land",
+        "review",
+        "reapprove",
+        "release",
+        "branches",
+        "abandon",
     ]
     .contains(&command)
     {

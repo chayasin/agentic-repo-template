@@ -9,7 +9,7 @@ sources() {
 }
 mkdir -p "$here/target/own"
 touch "$here/target/own/.start"
-want=$(sources | while read -r f; do printf '%s\n' "$f"; cat "$here/$f"; done | shasum -a 256 | cut -d' ' -f1)
+want=$({ printf '%s\n' "$here"; sources | while read -r f; do printf '%s\n' "$f"; cat "$here/$f"; done; } | shasum -a 256 | cut -d' ' -f1)
 lock="$dir/.worktree-lock"
 waited=0
 nopid=0

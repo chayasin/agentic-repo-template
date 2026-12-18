@@ -67,10 +67,19 @@ pub struct Retired {
     pub exempt_paths: Vec<String>,
 }
 
+fn default_crates() -> String {
+    "crates".into()
+}
+
 #[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Imports {
     pub scope: String,
     pub packages: String,
+    #[serde(default = "default_crates")]
+    pub crates: String,
+    #[serde(default)]
+    pub crate_prefix: String,
     pub allowed: Mapping,
 }
 

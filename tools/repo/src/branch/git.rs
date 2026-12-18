@@ -27,9 +27,26 @@ pub fn run(cwd: &Path, args: &[&str]) -> Result<String, String> {
     Err(format!("git {} failed: {why}", args.join(" ")))
 }
 
+fn settled(path: &Path) -> Option<PathBuf> {
+    let name = path.file_name()?;
+    Some(path.parent()?.canonicalize().ok()?.join(name))
+}
+
+fn own_index(cwd: &Path) -> Option<std::ffi::OsString> {
+    let index = std::env::var_os("REPO_COMMIT_INDEX").filter(|i| !i.is_empty())?;
+    let wanted = settled(Path::new(&index))?;
+    let inside = ["--git-dir", "--git-common-dir"].iter().any(|flag| {
+        let dir = text(cwd, &["rev-parse", "--path-format=absolute", flag]);
+        Path::new(&dir)
+            .canonicalize()
+            .is_ok_and(|dir| wanted.starts_with(dir))
+    });
+    inside.then_some(index)
+}
+
 pub fn staged_names(cwd: &Path) -> Result<String, String> {
     let mut cmd = command(cwd, &["diff", "--cached", "--name-only", "--no-renames"]);
-    if let Some(index) = std::env::var_os("REPO_COMMIT_INDEX").filter(|i| !i.is_empty()) {
+    if let Some(index) = own_index(cwd) {
         cmd.env("GIT_INDEX_FILE", index);
     }
     let out = cmd.output().map_err(|e| format!("git: {e}"))?;

@@ -38,8 +38,8 @@ step before the next one starts. Nothing big moves at once.
 | 5. Checked | `just check`, all green | agent |
 | 6. Pull request | Titled `<ID> <what it does>`; the body links the task and lists the checks | agent |
 | 7. Reviewed | A review agent, opus, not the builder ([§9](code-review.md)); the builder fixes its findings on the same branch; the verdict is `just review <ID> approve\|changes "<notes>"`, a note on the head commit | review agent |
-| 8. Landed | `just land <ID> "<result>"` by the review agent; refused without an approval of the current head; rebased, checked, squashed onto `main`, the branch removed | review agent |
-| 9. Closed | Done by `just land`: the task closed with its commit, the lists and `status.md` written, as `records: <ID> done`; the session's `## Now` updated | review agent |
+| 8. Landed | `just land <ID> "<result>"` by the coordinator, one land at a time ([§10](branches.md)); refused without an approval of the current head; rebased, checked, squashed onto `main`, the branch removed | coordinating session |
+| 9. Closed | Done by `just land`: the task closed with its commit, the lists and `status.md` written, as `records: <ID> done`; the session's `## Now` updated | coordinating session |
 
 An agent opens a pull request only when the owner has asked for that task; pushes follow the same
 rule ([AGENTS.md rule 8](../../AGENTS.md)).

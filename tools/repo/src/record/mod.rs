@@ -8,6 +8,7 @@ mod hook;
 mod inbox;
 mod notice;
 mod question;
+mod repeat;
 mod request;
 pub mod requirement;
 mod result;

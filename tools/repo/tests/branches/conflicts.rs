@@ -193,3 +193,47 @@ fn the_approval_is_not_carried_when_the_real_diff_changed_in_a_regenerated_rebas
     assert!(last_line(&err).starts_with("not landed: "), "{err}");
     assert_eq!(r.state("d-1-add-the-button.md"), "claimed");
 }
+
+fn land_with_main_moved_by(r: &crate::support::Repo, file: &str) -> Result<String, String> {
+    let root = r.root.to_string_lossy().into_owned();
+    r.with_env(
+        &r.root,
+        &["land", "D-1", "x"],
+        &[("STUB_MOVE", &root), ("STUB_FILE", file)],
+    )
+}
+
+#[test]
+fn a_records_only_commit_on_main_during_the_check_still_lands() {
+    let r = repo();
+    let tree = started(&r, "D-1");
+    r.commit_in(&tree, "src/app.ts", "export const app = 2;\n");
+    r.approve("D-1");
+    land_with_main_moved_by(&r, "records/requests/note.md").expect("lands");
+    assert_eq!(r.state("d-1-add-the-button.md"), "done");
+    assert!(r.subjects("main").contains(&"moved".to_owned()));
+    let shown = git_in(&r.root, &["show", "main:src/app.ts"]);
+    assert_eq!(shown.trim(), "export const app = 2;");
+}
+
+#[test]
+fn a_code_commit_on_main_during_the_check_still_refuses() {
+    let r = repo();
+    let tree = started(&r, "D-1");
+    r.commit_in(&tree, "src/app.ts", "export const app = 2;\n");
+    r.approve("D-1");
+    let err = land_with_main_moved_by(&r, "src/other.ts").expect_err("moved");
+    assert!(err.contains("land it again"), "{err}");
+    assert_eq!(r.state("d-1-add-the-button.md"), "claimed");
+}
+
+#[test]
+fn a_records_commit_on_a_path_the_branch_changed_refuses() {
+    let r = repo();
+    let tree = started(&r, "D-1");
+    r.commit_in(&tree, "records/requests/note.md", "branch\n");
+    r.approve("D-1");
+    let err = land_with_main_moved_by(&r, "records/requests/note.md").expect_err("moved");
+    assert!(err.contains("land it again"), "{err}");
+    assert_eq!(r.state("d-1-add-the-button.md"), "claimed");
+}

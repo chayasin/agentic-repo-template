@@ -17,7 +17,7 @@ rule, applied harder: **a step done by hand is a script, and a rule an agent mus
 | Owner | — | 1 | ADR acceptance, answers, the prod approval; nothing else waits on them |
 | Coordinator | opus | 1 per repo, in the main checkout | records only: requests, tasks, questions, sessions; dispatches builders |
 | Builder | sonnet | up to `maxBuilders` (a setting, 3 to start), each in its own worktree | code and docs of one task |
-| Reviewer | opus | 1 per task, never its builder | a verdict on one commit; lands it |
+| Reviewer | opus | 1 per task, never its builder | a verdict on one commit; never lands |
 | Extractor | haiku | as needed | nothing in the repo |
 
 ## What changes
@@ -30,7 +30,7 @@ rule, applied harder: **a step done by hand is a script, and a rule an agent mus
 | 4 | A brief is assembled by hand from §10 | each brief differs; context wasted | `just context <ID> [role]`: the task, its requests and requirements, `related` files, the role's list, the limits, in one call | script |
 | 5 | The coordinator picks the next task | two builders take one task; blocked ones are picked | `just next [n]`: the ready tasks (open, nothing blocking, by `next`), up to the free builders; `just start` claims under a lock | script |
 | 6 | The review is a comment | an approval outlives the commit it read | `just review <ID> approve\|changes "<notes>"` stores the verdict as a git note on the branch's head; `just land` refuses a head without an approval, so a new push needs a new review | script |
-| 7 | One `just land` at a time, by hand | landings race on `main` | `just land` holds the lock, lands approved branches in order, rebasing each; `just land --all` empties the queue | script |
+| 7 | One `just land` at a time, by hand | landings race on `main`, a half-made squash | `just land` takes its turn on a lock (`landWaitMinutes`), so lands never run beside each other; each rebases onto what the last landed, and a `main` moved by records commits alone does not refuse it | script |
 | 8 | A task can grow without limit | big AI diffs review badly | `just land` warns over `maxDiffLines` (a setting, 400); the reviewer cuts the task instead | script |
 | 9 | A dead agent's task stays claimed | the work stalls silently | `just branches` flags a claim with no commit in `staleHours`; `just abandon <ID>` frees the task and keeps its branch | script |
 | 10 | The owner reviews each step before the next | the owner is the queue | the reviewer reviews each step; the owner reviews milestones, ADRs and prod, and answers questions | rule |

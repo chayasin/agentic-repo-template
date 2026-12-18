@@ -95,6 +95,7 @@ mod tests {
             max_age_days: 1,
             stale_hours: 4,
             max_diff_lines: 400,
+            land_wait_minutes: 60,
             worktrees: "../{repo}.worktrees".into(),
         }
     }

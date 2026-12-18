@@ -143,11 +143,7 @@ pub fn run(cwd: &Path) -> Result<Option<Flushed>, String> {
     if inbox::waiting(&dir).is_empty() {
         return Ok(None);
     }
-    let home = dir
-        .to_string_lossy()
-        .strip_suffix("/.git")
-        .map(PathBuf::from);
-    let ctx = Ctx::open(&home.ok_or("not a normal checkout")?)?;
+    let ctx = Ctx::open(&request::home_of(&dir).ok_or("not a normal checkout")?)?;
     let _lock = Lock::acquire(&ctx.root)?;
     checked(&ctx)?;
     let files = inbox::waiting(&dir);

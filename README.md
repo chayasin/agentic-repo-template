@@ -38,7 +38,7 @@ Task [D-1](records/tasks/d/0-999/0-99/d-1-fill-in-the-template.md) walks through
 2. **Set up:** install [Rust](https://rustup.rs), [just](https://just.systems); `just setup` (tools, `commit-msg` hook running `just check`).
 3. **Placeholders:** `grep -rn '{{' AGENTS.md README.md docs human_review`. Each `{{…}}` says what goes there.
 4. **Settings:** [docs/conventions/settings.yaml](docs/conventions/settings.yaml): milestones and letters, root files, parts and imports, owner's paths.
-5. **Idea:** write [human_review/initialise_scope.md](human_review/initialise_scope.md), own words; agents read only. A commit touching `human_review/` carries `Owner-Approved: <who, or the request>` (S-10); step 6 makes the first.
+5. **Idea:** write [human_review/initialize_scope.md](human_review/initialize_scope.md), own words; agents read only. A commit touching `human_review/` carries `Owner-Approved: <who, or the request>` (S-10); step 6 makes the first.
 6. **Start:** first commit: `git add -A`, message with `Owner-Approved: <who, or the request>` (S-10); then `just session first "the first session"` (commits itself, with a placeholder `## Now`); edit `## Now`, `just lists`, `just check`, `git commit -am "records: first Now"`.
 7. **Optional, Claude Code:** `.claude/settings.local.json`; add its path to `.git/info/exclude`:
 
@@ -76,11 +76,11 @@ tools/repo/        the one Rust tool: index, checks, record and branch commands
 |---|---|
 | `just check` | Types, lint, format, no comments, tests, structure; before each commit |
 | `just find "<words>"`, `just related <path or ID>`, `just symbol <name>` | Index search |
-| `just request` | Record owner message verbatim (hook does each chat message) |
+| `just request` | Record owner message verbatim (hook does each chat message); refuses words identical to one of the last few unless `--again` |
 | `just ask "<title>" < body` (body on stdin), `just answer …` | Question; answer |
 | `just task M1 "<title>"`, `just done D-n "<result>"` | Open; close task |
 | `just adr "<title>"` | Next ADR, proposed |
-| `just review <ID> <verdict> [notes]`, `just abandon <ID>` | Record a review; free a dead agent's task, keep its branch |
+| `just review <ID> <verdict> [notes]`, `just reapprove <ID> "<why>"`, `just abandon <ID>` | Record a review; carry an approval over a rebase that changed nothing of the work; free a dead agent's task, keep its branch |
 | `just context <ID> [role]`, `just next [n]` | Reading list for a task; next open tasks |
 | `just want`, `just change`, `just drop`, `just req <RQ-n>`, `just reqs` | Requirements ledger ([requirements](docs/design/requirements.md)) |
 | `just test`, `just index` | Run the tests; refresh the index |

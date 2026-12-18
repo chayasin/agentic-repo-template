@@ -8,7 +8,8 @@ amends: []
 ---
 # ADR-0002 — A branch and a pull request per task
 
-- **Status:** accepted · **Date:** 2026-11-30, carried from the template
+- **Status:** accepted · **Date:** 2026-11-30, carried from the template; 2026-12-18, point 3: the
+  reviewer gives the verdict and does not merge, the coordinator lands, by [ADR-0010](0010-the-reviewer-gives-the-verdict-and-never-lands-the.md)
 
 ## Decision
 

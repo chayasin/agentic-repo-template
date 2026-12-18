@@ -2,6 +2,7 @@ mod adrs;
 mod arrows;
 mod comments;
 mod config;
+mod crates;
 mod docs;
 mod entries;
 mod hash;
@@ -47,6 +48,7 @@ pub fn numbered(repo: &Repo) -> Vec<Problem> {
 pub fn late(repo: &Repo) -> rusqlite::Result<Vec<Problem>> {
     let mut problems = refs::superseded_links(repo);
     problems.extend(arrows::check(repo)?);
+    problems.extend(crates::check(repo));
     problems.extend(words::check(repo));
     problems.extend(comments::check(repo));
     problems.extend(lines::check(repo));

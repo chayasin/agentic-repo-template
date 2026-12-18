@@ -15,7 +15,8 @@ Rust checks unless staged paths include `tools/repo/`, `justfile` or `.github/`;
 | Format | `cargo fmt --check` | every check |
 | Unit and end-to-end tests | `cargo test` | every check |
 | Structure, no comments ([ADR-0003](../adr/0003-code-carries-no-comments.md)), file length | S-1 to S-14, S-17 and the comment check ([structure check](../design/structure-check.md)) | every check |
-| {{The project's own checks: contracts, end-to-end, the hard rules of the principles}} | | |
+| Contracts: every JSON Schema under `contracts/schemas/` (subfolders too) is valid; every fixture in `contracts/fixtures/` passes its schema, or, named `<schema>.invalid[.<case>].json`, fails it; every schema is reached, from a schema with a fixture, by following `$ref`s (file name, `file#fragment` or `$id`) ([§4](#4-changing-a-contract)) | `repo contracts` (`jsonschema` crate, offline) in [tools/repo](../../tools/repo/README.md); `just check contracts` | every check; does nothing while `contracts/schemas/` and `contracts/fixtures/` are both absent (an OpenAPI-only `contracts/` is fine) |
+| {{The project's own checks: end-to-end, the hard rules of the principles}} | | |
 
 **The local loop.** `just setup` installs the pinned tools and the git hook. `just test` runs the unit
 tests while working, and `just check` runs everything before a commit.

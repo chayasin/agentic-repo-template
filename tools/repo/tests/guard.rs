@@ -47,7 +47,7 @@ fn stderr(out: &Output) -> String {
 fn the_owner_folder_is_refused_from_any_checkout() {
     let dir = main_checkout();
     let main = dir.path().join("main");
-    let out = guard(&main, "human_review/initialise_scope.md");
+    let out = guard(&main, "human_review/initialize_scope.md");
     assert_eq!(out.status.code(), Some(2));
     assert!(stderr(&out).contains("human_review/"), "{}", stderr(&out));
     let absolute = main.join("human_review/new.md");
@@ -128,7 +128,7 @@ fn a_path_in_another_checkout_is_judged_by_that_checkout() {
             "x",
         ],
     );
-    let owner = main.join("human_review/initialise_scope.md");
+    let owner = main.join("human_review/initialize_scope.md");
     assert_eq!(
         guard(&work, owner.to_str().expect("utf8")).status.code(),
         Some(2)
@@ -158,7 +158,7 @@ fn case_and_symlinks_cannot_reach_the_owner_folder() {
     fs::create_dir_all(main.join("docs")).expect("mkdir");
     std::os::unix::fs::symlink("../human_review", main.join("docs/link")).expect("link");
     for path in [
-        "Human_Review/initialise_scope.md",
+        "Human_Review/initialize_scope.md",
         "HUMAN_REVIEW/new.md",
         "docs/link/new.md",
         "docs/link/../human_review/new.md",

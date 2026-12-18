@@ -40,6 +40,8 @@ pub struct Branches {
     pub max_age_days: i64,
     pub stale_hours: i64,
     pub max_diff_lines: usize,
+    #[serde(default = "default_land_wait_minutes")]
+    pub land_wait_minutes: u64,
     pub worktrees: String,
 }
 
@@ -62,6 +64,10 @@ pub struct TaskSettings {
 
 const MIN_SLUG: usize = 10;
 
+fn default_land_wait_minutes() -> u64 {
+    60
+}
+
 fn default_max_slug() -> usize {
     60
 }
@@ -81,6 +87,18 @@ pub struct Filing {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct Requests {
+    pub repeat_window: usize,
+}
+
+impl Default for Requests {
+    fn default() -> Self {
+        Requests { repeat_window: 5 }
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Settings {
     pub skipped_folders: Names,
     pub owner_paths: Paths,
@@ -90,6 +108,8 @@ pub struct Settings {
     pub branches: Branches,
     pub tasks: TaskSettings,
     pub filing: Filing,
+    #[serde(default)]
+    pub requests: Requests,
     #[serde(flatten)]
     pub structure: crate::check::Structure,
 }

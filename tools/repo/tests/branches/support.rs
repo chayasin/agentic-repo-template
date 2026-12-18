@@ -21,7 +21,30 @@ const NEUTRAL: [(&str, &str); 6] = [
     ("GIT_COMMITTER_EMAIL", "t@t"),
 ];
 
-const JUST: &str = "#!/bin/sh\nif [ \"$1\" = lists ]; then if [ -x ./own-lists.sh ]; then exec ./own-lists.sh; fi; exec \"$REPO_BIN\" lists; fi\n[ -n \"$STUB_MOVE\" ] && git -C \"$STUB_MOVE\" commit -q --allow-empty -m moved\n[ \"${STUB_CHECK:-0}\" != 0 ] && echo \"stub check output: a test failed\"\nexit \"${STUB_CHECK:-0}\"\n";
+const JUST: &str = r#"#!/bin/sh
+if [ "$1" = lists ]; then
+    if [ -x ./own-lists.sh ]; then exec ./own-lists.sh; fi
+    exec "$REPO_BIN" lists
+fi
+if [ -n "$STUB_SIGNAL" ]; then : > "$STUB_SIGNAL"; fi
+waited=0
+while [ -n "$STUB_WAIT" ] && [ ! -e "$STUB_WAIT" ] && [ "$waited" -lt 1200 ]; do
+    sleep 0.1
+    waited=$((waited + 1))
+done
+if [ -n "$STUB_MOVE" ]; then
+    if [ -n "$STUB_FILE" ]; then
+        mkdir -p "$(dirname "$STUB_MOVE/$STUB_FILE")"
+        echo moved >> "$STUB_MOVE/$STUB_FILE"
+        git -C "$STUB_MOVE" add -A
+        git -C "$STUB_MOVE" commit -q -m moved
+    else
+        git -C "$STUB_MOVE" commit -q --allow-empty -m moved
+    fi
+fi
+[ "${STUB_CHECK:-0}" != 0 ] && echo "stub check output: a test failed"
+exit "${STUB_CHECK:-0}"
+"#;
 
 pub struct Repo {
     pub dir: TempDir,
@@ -50,6 +73,10 @@ pub fn git_in(cwd: &Path, args: &[&str]) -> String {
     let out = Command::new("git")
         .args(args)
         .envs(NEUTRAL)
+        .env_remove("REPO_COMMIT_INDEX")
+        .env_remove("GIT_INDEX_FILE")
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
         .current_dir(cwd)
         .output()
         .expect("git");
@@ -106,6 +133,10 @@ pub fn run(cwd: &Path, bin: &Path, args: &[&str], envs: &[(&str, &str)]) -> Outp
         let spawned = Command::new(&exe)
             .args(args)
             .envs(NEUTRAL)
+            .env_remove("REPO_COMMIT_INDEX")
+            .env_remove("GIT_INDEX_FILE")
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_WORK_TREE")
             .env("PATH", &path)
             .env("REPO_BIN", &exe)
             .envs(envs.iter().copied())

@@ -10,6 +10,7 @@ pub struct Row {
     pub kind: &'static str,
     pub task: String,
     pub age_days: i64,
+    pub approved: bool,
     pub flags: Vec<String>,
 }
 
@@ -112,11 +113,13 @@ pub fn report(ctx: &Ctx, now: i64) -> Result<Vec<Row>, String> {
         let idle = idle_hours(ctx, &name, branch.id(), now);
         let flags = flags_of(&branch, (age, idle), &limits, state);
         let task = branch.id().unwrap_or("").to_owned();
+        let approved = branch.id().is_some() && super::review::approved(ctx, &name);
         rows.push(Row {
             name,
             kind: branch.kind(),
             task,
             age_days: age,
+            approved,
             flags,
         });
     }

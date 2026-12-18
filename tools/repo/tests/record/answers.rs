@@ -82,7 +82,8 @@ fn the_answers_hook_exits_zero_on_garbage_and_with_no_binary() {
     use std::io::Write;
     let dir = records();
     let root = dir.path();
-    let script = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("hooks/record-answers.sh");
+    let manifest = std::env::var("CARGO_MANIFEST_DIR").expect("manifest");
+    let script = std::path::Path::new(&manifest).join("hooks/record-answers.sh");
     for input in ["", "not json", r#"{"tool_input":1}"#] {
         let mut child = std::process::Command::new("sh")
             .arg(&script)

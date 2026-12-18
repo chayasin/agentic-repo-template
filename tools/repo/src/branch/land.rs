@@ -20,6 +20,13 @@ pub(super) fn branches_of(ctx: &Ctx, id: &str) -> Result<Vec<(String, Branch)>, 
         .collect())
 }
 
+pub(super) fn onto_of(ctx: &Ctx, branch: &Branch) -> String {
+    match branch {
+        Branch::Hotfix { line, .. } => format!("release/{line}"),
+        _ => ctx.settings.branches.main.clone(),
+    }
+}
+
 pub(super) fn branch_of(ctx: &Ctx, id: &str) -> Result<(String, Branch), String> {
     let mut found = branches_of(ctx, id)?;
     if found.len() != 1 {
@@ -107,16 +114,6 @@ fn pick(ctx: &Ctx, commit: &str) -> Result<String, String> {
     git::run(&ctx.root, &["rev-parse", "--short", "HEAD"])
 }
 
-fn still_current(ctx: &Ctx, name: &str, onto: &str) -> Result<(), String> {
-    records::on_clean_main(ctx)?;
-    if git::ok(&ctx.root, &["merge-base", "--is-ancestor", onto, name]) {
-        return Ok(());
-    }
-    Err(format!(
-        "{onto} moved while {name} was being checked; land it again"
-    ))
-}
-
 fn record_done(ctx: &Ctx, id: &str, result: &str) -> Result<(), String> {
     records::close(ctx, id, result)?;
     records::lists_in(&ctx.root)?;
@@ -154,14 +151,11 @@ fn squashed(ctx: &Ctx, id: &str) -> Result<Squashed, String> {
     let task = records::find_task(ctx, id)?;
     let (name, branch) = branch_of(ctx, id)?;
     let hotfix = matches!(branch, Branch::Hotfix { .. });
-    let onto = match &branch {
-        Branch::Hotfix { line, .. } => format!("release/{line}"),
-        _ => ctx.settings.branches.main.clone(),
-    };
+    let onto = onto_of(ctx, &branch);
     super::review::require_approval(ctx, id, &name)?;
     super::rebase::rebase_and_check(ctx, &name, &onto)?;
     let lock = super::lock::Lock::acquire(&ctx.root)?;
-    still_current(ctx, &name, &onto)?;
+    super::current::still_current(ctx, &name, &onto)?;
     super::review::require_approval(ctx, id, &name)?;
     let message = format!("{} {}\n\nTask: {}", task.id, task.title, task.id);
     let commit = squash(ctx, &name, &onto, &message)?;
@@ -175,6 +169,8 @@ fn squashed(ctx: &Ctx, id: &str) -> Result<Squashed, String> {
 }
 
 pub fn land(ctx: &Ctx, id: &str, result: &str) -> Result<Landed, Failure> {
+    let wait = std::time::Duration::from_secs(ctx.settings.branches.land_wait_minutes * 60);
+    let _turn = super::lock::Lock::lander(&ctx.root, wait).map_err(Failure::Before)?;
     let done = squashed(ctx, id).map_err(Failure::Before)?;
     let (commit, onto) = (done.commit.clone(), done.onto.clone());
     let after = |why: String| Failure::After {

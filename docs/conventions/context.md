@@ -8,8 +8,9 @@ Read AGENTS.md, role list below, task. Not all `docs/`.
 
 | Role | Reads first | Reads when it applies | Model |
 |---|---|---|---|
-| **Code**: building module | [Code structure](../design/code-structure.md), [§2 to §7](code.md), [§9](simple-code.md), contract crossed | [Workflow §4](../workflow/checks-and-done.md) if contract changes | sonnet |
-| **Code review** | [Workflow §9](../workflow/code-review.md), [§2 to §7](code.md), [§9](simple-code.md), task, diff | Contract, part page diff touches; [principles](../principles.md) if hard rule touched | opus. Writes only its verdict: `just review <ID> approve\|changes "<notes>"` |
+| **Code**: building module | [Workflow §6](../workflow/agents.md) (the brief's lines), [Code structure](../design/code-structure.md), [§2 to §7](code.md), [§9](simple-code.md), contract crossed | [Workflow §4](../workflow/checks-and-done.md) if contract changes | sonnet |
+| **Code review** | [Workflow §6](../workflow/agents.md), [§9](../workflow/code-review.md), [§2 to §7](code.md), [§9](simple-code.md), task, diff | Contract, part page diff touches; [principles](../principles.md) if hard rule touched | opus. Writes only its verdict: `just review <ID> approve\|changes "<notes>"` |
+| **Coordinator**: lands, records, starts and stops agents | [Workflow §6](../workflow/agents.md), [§10](../workflow/branches.md), [§2](../workflow/from-message-to-task.md) | [ADR-0010](../adr/0010-the-reviewer-gives-the-verdict-and-never-lands-the.md) | the session's |
 | **Contracts** | `docs/contracts/`, [workflow §4](../workflow/checks-and-done.md) | Code part each side | opus |
 | **Docs**: write or change doc | [Docs](docs.md), [headers](headers.md), [workflow §7](../workflow/changing-docs-and-tree.md) | [Workflow §8](../workflow/changing-docs-and-tree.md) if files move | sonnet |
 | **Research** | [Docs: writing](docs.md), [reference map](../reference/README.md) | Its question in [questions](../../records/questions/README.md) | sonnet; opus for decision |

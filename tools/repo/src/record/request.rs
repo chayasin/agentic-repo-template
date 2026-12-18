@@ -140,6 +140,12 @@ pub fn locate(ctx: &Ctx, id: &str) -> Result<(String, String), String> {
     Err(wrong())
 }
 
+pub(super) fn home_of(dir: &Path) -> Option<std::path::PathBuf> {
+    dir.to_string_lossy()
+        .strip_suffix("/.git")
+        .map(std::path::PathBuf::from)
+}
+
 pub fn command(args: &[&str], here: &Path) -> Result<String, String> {
     if args.contains(&"--flush") {
         flush::run(here)?;
@@ -148,6 +154,10 @@ pub fn command(args: &[&str], here: &Path) -> Result<String, String> {
     }
     let words = stdin::quote()?;
     let dir = inbox::common_dir(here).ok_or("not in a git repository")?;
+    let ctx = home_of(&dir).and_then(|home| Ctx::open(&home).ok());
+    if let Some(ctx) = ctx.filter(|_| !args.contains(&"--again")) {
+        super::repeat::refuse(&ctx, &dir, &words)?;
+    }
     let line = inbox::line("request", &text::now_utc(), &words);
     inbox::store(&dir, &line).map_err(|e| format!("inbox: {e}"))?;
     match flush::run(here)? {

@@ -14,6 +14,10 @@ fn neutral(command: &mut Command) -> &mut Command {
         .env("GIT_AUTHOR_EMAIL", "t@t")
         .env("GIT_COMMITTER_NAME", "t")
         .env("GIT_COMMITTER_EMAIL", "t@t")
+        .env_remove("REPO_COMMIT_INDEX")
+        .env_remove("GIT_INDEX_FILE")
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_WORK_TREE")
 }
 
 fn git(root: &Path, args: &[&str]) -> String {

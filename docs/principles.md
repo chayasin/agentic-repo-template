@@ -1,7 +1,7 @@
 # Principles — the rules that cannot bend
 
 *Status: draft, 2026-11-30, from the template: to be written from the owner's scope note
-([human_review/initialise_scope.md](../human_review/initialise_scope.md)) in task D-1, then accepted by
+([human_review/initialize_scope.md](../human_review/initialize_scope.md)) in task D-1, then accepted by
 the owner. A change to an accepted principle needs an ADR the owner accepts
 ([AGENTS.md rule 1](../AGENTS.md)).*
 

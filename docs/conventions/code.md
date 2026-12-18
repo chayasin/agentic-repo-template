@@ -30,7 +30,7 @@ the same check for its language.
 
 ## 5. Tests
 
-- Every contract has **fixtures** in `contracts/fixtures/`, valid and invalid; every implementation of
+- Every contract has **fixtures** in `contracts/fixtures/`, valid and invalid (`<schema>[.<case>].json` must pass its schema, `<schema>.invalid[.<case>].json` must fail it); every implementation of
   the contract runs the same fixtures and must agree.
 - Unit tests sit beside the file they test. End-to-end tests run the real app.
 - A test's name says what must hold; one behaviour per test.

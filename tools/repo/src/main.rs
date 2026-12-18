@@ -3,6 +3,7 @@ mod build;
 mod check;
 mod code;
 mod context;
+mod contracts;
 mod fields;
 mod filing;
 mod guard;
@@ -174,8 +175,10 @@ fn main() {
     let (command, rest) = args
         .split_first()
         .map_or(("", &[][..]), |(c, r)| (c.as_str(), r));
-    if command == "guard" {
-        std::process::exit(guard::run(rest));
+    match command {
+        "guard" => std::process::exit(guard::run(rest)),
+        "contracts" => std::process::exit(contracts::run(Path::new("."))),
+        _ => {}
     }
     if let Some(code) = branch::dispatch(command, rest) {
         std::process::exit(code);

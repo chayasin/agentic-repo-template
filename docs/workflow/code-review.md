@@ -5,8 +5,9 @@
 
 ## 9. Code review
 
-Every pull request is reviewed by a review agent, who works as the owner and merges it; the owner reads
-pull requests on GitHub when they like.
+Every pull request is reviewed by a review agent, who works as the owner and gives the verdict; it never
+lands. The coordinator lands an approved head ([§10](branches.md), [ADR-0010](../adr/0010-the-reviewer-gives-the-verdict-and-never-lands-the.md)); the owner reads pull requests on
+GitHub when they like.
 
 | Step | Who | What |
 |---|---|---|
@@ -14,7 +15,7 @@ pull requests on GitHub when they like.
 | 2. Review | a review agent, opus, not the one who built it | Reads the task, the diff and its role's list; writes its findings in the pull request |
 | 2b. Verdict | the review agent | `just review <ID> approve\|changes "<notes>"`: git note `refs/notes/review` on the branch's head (line 1 the verdict, then the notes); a new commit needs a new review |
 | 3. Fixes | the agent who built it | Fixes each finding on the same branch, or answers why not |
-| 4. Merge | the review agent | After its review and a green `just check`, squash-merges ([ADR-0002](../adr/0002-a-branch-and-a-pull-request-per-task.md)) |
+| 4. Merge | the coordinator | `just land <ID> "<result>"` once the head is approved: green `just check`, squash-merged ([ADR-0002](../adr/0002-a-branch-and-a-pull-request-per-task.md)) |
 
 ## What the review agent checks
 

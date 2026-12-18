@@ -81,6 +81,13 @@ filing:
   pageLines: 150
   maxSlug: 60
 
+requests:
+  description: >
+    just request refuses words identical to one of the last repeatWindow messages (filed, or waiting in
+    the inbox), so a message recorded twice, once by hand and once by the hook, is caught; just request
+    --again records a real repeat. The hook itself records every prompt.
+  repeatWindow: 5
+
 statuses:
   description: The status values a doc may carry in its status line (S-5).
   values: [draft, proposed, accepted, rejected, superseded, research, stale]
@@ -109,15 +116,25 @@ retiredWords:
   exemptPaths: [records/requests/, records/sessions/, records/questions/, records/tasks/, docs/reference/, docs/adr/]
 
 imports:
-  description: Which part may import which (S-12), from docs/design/code-structure.md. A part is a folder; scope and packages say how a package import such as "@repo/core" maps to its folder, "packages/core".
+  description: >
+    Which part may import which (S-12), from docs/design/code-structure.md. A part is a folder. For
+    TypeScript, scope and packages say how a package import such as "@repo/core" maps to its folder,
+    "packages/core". For Rust, crates is the folder that holds the crates, and S-12 reads the dependencies
+    tables (dependencies, dev-dependencies, build-dependencies, target-specific, workspace) of each
+    crates/*/Cargo.toml. cratePrefix is the prefix of the crates' package names, without its hyphen: with
+    "app" the crate app-core is the folder crates/core and any dependency named app-* counts; with "" a
+    crate's name is its folder's, and a dependency counts when crates/<name>/Cargo.toml exists. Both are
+    optional, with these defaults.
   scope: "@repo"
   packages: packages
+  crates: crates
+  cratePrefix: ""
   allowed: {}
 
 branches:
   description: >
     The git branches (docs/workflow/branches.md, ADR-0006). main is the only long-lived branch. A work
-    branch is <type>/<task id>-<slug>, made from main in its own worktree, and lands within maxAgeDays. just land warns when its squash changes over maxDiffLines lines. just branches flags a claimed task whose branch has no commit for staleHours; just abandon frees it.
+    branch is <type>/<task id>-<slug>, made from main in its own worktree, and lands within maxAgeDays. just land warns when its squash changes over maxDiffLines lines, and waits up to landWaitMinutes (default 60 when absent) for the land running before it (one at a time). just branches flags a claimed task whose branch has no commit for staleHours; just abandon frees it.
     release/<X.Y> is made from the tag vX.Y.0 only when a shipped version needs a fix; a hotfix branch,
     hotfix/<X.Y>/<task id>-<slug>, lands on it and is then picked onto main. Tags vX.Y.Z and
     vX.Y.Z-rc.N are the releases. worktrees is where the work trees go, beside the repo.
@@ -126,6 +143,7 @@ branches:
   maxAgeDays: 1
   staleHours: 4
   maxDiffLines: 400
+  landWaitMinutes: 60
   worktrees: ../{repo}.worktrees
 
 environments:

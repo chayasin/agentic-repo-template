@@ -1,0 +1,14 @@
+[build]
+rustc-wrapper = ".cargo/rustc-gate.sh"
+
+[env]
+REPO_RUSTC_SLOTS = "4"
+REPO_RUSTC_FLOOR_MB = "1536"
+REPO_RUSTC_CALM_MB = "3072"
+REPO_RUSTC_WAIT_S = "600"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.test]
+debug = "line-tables-only"

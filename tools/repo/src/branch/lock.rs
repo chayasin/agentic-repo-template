@@ -11,14 +11,35 @@ pub struct Lock {
     _file: File,
 }
 
+const RECORDS: &str = "repo-records.flock";
+const LANDING: &str = "repo-land.flock";
+
 impl Lock {
     pub fn acquire(root: &Path) -> Result<Lock, String> {
         Lock::acquire_within(root, WAIT)
     }
 
     pub fn acquire_within(root: &Path, wait: Duration) -> Result<Lock, String> {
+        Lock::named(
+            root,
+            RECORDS,
+            wait,
+            "another command has been writing records",
+        )
+    }
+
+    pub fn lander(root: &Path, wait: Duration) -> Result<Lock, String> {
+        let busy = "another land is running";
+        if let Ok(lock) = Lock::named(root, LANDING, Duration::ZERO, busy) {
+            return Ok(lock);
+        }
+        eprintln!("waiting for the land that is running; lands go one at a time");
+        Lock::named(root, LANDING, wait, busy)
+    }
+
+    fn named(root: &Path, file: &str, wait: Duration, busy: &str) -> Result<Lock, String> {
         let common = git::run(root, &["rev-parse", "--git-common-dir"])?;
-        let path = root.join(common).join("repo-records.flock");
+        let path = root.join(common).join(file);
         let file = OpenOptions::new()
             .create(true)
             .truncate(false)
@@ -32,7 +53,7 @@ impl Lock {
                 Err(TryLockError::Error(e)) => return Err(e.to_string()),
                 Err(TryLockError::WouldBlock) if Instant::now() >= until => {
                     return Err(format!(
-                        "another command has been writing records for {} s ({}); try again",
+                        "{busy} for {} s ({}); try again",
                         wait.as_secs(),
                         path.display()
                     ));

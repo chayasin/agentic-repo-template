@@ -12,6 +12,8 @@ They are the TypeScript tests of `flow.test.ts`, ported; the name tests are unit
 | [abandon.rs](abandon.rs) | `abandon` frees a claimed task and keeps its branch; `branches` flags a claim idle for `staleHours` |
 | [flows.rs](flows.rs) | `start`, `land` (squash, red check, record lists), `branches` and its flags |
 | [generator.rs](generator.rs) | `land` with the landed tree's own list generator, and a failing one in the squash or the close-out leaves main as it was |
-| [conflicts.rs](conflicts.rs) | `land` when main moved after the check, when the rebase conflicts, when a hotfix's pick conflicts |
+| [conflicts.rs](conflicts.rs) | `land` when main moved after the check (by records alone it lands, by code it refuses), when the rebase conflicts, when a hotfix's pick conflicts |
 | [releases.rs](releases.rs) | `release` in order and a hotfix landed on its release line and picked onto main |
+| [landing.rs](landing.rs) | Records commands during a land's check, lands queued one at a time, a land that waits too long, a review that lands nothing, status and `branches` |
 | [races.rs](races.rs) | A folder left at the old lock name; two starts of one task at once |
+| [reapprove.rs](reapprove.rs) | `reapprove` carries an approval over a rebase whose conflict was resolved without changing the branch's own changes, and refuses when they changed (a line, its indentation, its function), when the approval is another task's, when the head is approved already, or when no reason is given |
