@@ -3,30 +3,38 @@ mod answers;
 mod fallback;
 mod flags;
 mod flush;
-mod header;
+pub mod goals;
+pub mod header;
 mod hook;
 mod inbox;
+mod named;
 mod notice;
+mod opened;
+mod parent;
 mod question;
 mod repeat;
 mod request;
 pub mod requirement;
 mod result;
+mod rollback;
 mod said;
 mod session;
 mod staged;
 mod stdin;
 pub mod task;
+mod taskid;
 mod text;
+mod tracking;
 
 use crate::branch::git;
 use crate::branch::lock::Lock;
 use crate::branch::{Ctx, records};
 
 pub use flags::check_all as check_flags;
-pub use text::today;
+pub use rollback::rolled_back;
+pub use text::{date_of, now_utc, today};
 
-const USAGE: &str = "usage: adr \"<title>\" | ask \"<title>\" < body | answer Q-n <message ID, such as R-20261130-4> \"<the answer>\" \"<where it went>\" | request < the owner's words | task <milestone> \"<title>\" [--for RQ-<n>] [--group <name>] [--blocked-by <task ID>]... | done <task ID> \"<the result in one line>\" | session <slug> \"<title>\" | want \"<what the product must do>\" <message ID> [--area <area>] | change RQ-<n> <message ID> \"<the change>\" | drop RQ-<n> <message ID> \"<why>\"";
+const USAGE: &str = "usage: adr \"<title>\" --topic <topic> | ask \"<title>\" < body | answer question-n <message ID, such as msg-20261130-4> \"<the answer>\" \"<where it went>\" | request < the owner's words | task <milestone> \"<title>\" [--kind <kind>] [--for req-<n>] [--parent <goal ID>] [--blocked-by <task ID>]... [--body < what it needs] [--claim | --done \"<result>\"] | parent <goal ID> <task ID>... | done <task ID> \"<the result in one line>\" | session <slug> \"<title>\" | want \"<what the product must do>\" <message ID> [--area <area>] | change req-<n> <message ID> \"<the change>\" | drop req-<n> <message ID> \"<why>\"";
 
 pub struct Written {
     pub path: String,
@@ -45,7 +53,8 @@ fn needs(command: &str) -> Option<usize> {
     match command {
         "adr" | "ask" => Some(1),
         "request" => Some(0),
-        "task" | "done" | "session" | "want" => Some(2),
+        "task" | "done" | "session" | "want" | "parent" => Some(2),
+        "migrate-tracking" => Some(0),
         "change" | "drop" => Some(3),
         "answer" => Some(4),
         _ => None,
@@ -67,9 +76,18 @@ fn make(ctx: &Ctx, call: &Call) -> Result<Written, String> {
                 date,
             },
         ),
-        "task" => task::add(ctx, a[0], a[1], &a[2..]),
+        "task" => task::add(
+            ctx,
+            a,
+            &opened::Given {
+                body: &call.body,
+                date,
+            },
+        ),
         "want" | "change" | "drop" => said::said(ctx, call),
         "done" => task::close(ctx, a[0], a[1], date),
+        "parent" => parent::set(ctx, a[0], &a[1..]),
+        "migrate-tracking" => tracking::migrate(ctx, date),
         _ => session::add(ctx, a[0], a[1], date),
     }
 }
@@ -91,29 +109,16 @@ fn write_and_commit(ctx: &Ctx, call: &Call) -> Result<String, String> {
     Ok(format!("wrote {}{}", written.path, written.note))
 }
 
-pub fn rolled_back(ctx: &Ctx, why: &str) -> String {
-    let paths = records::record_paths(ctx);
-    let tail = || paths.iter().map(String::as_str);
-    for head in [
-        ["reset", "-q", "--"],
-        ["checkout", "-q", "--"],
-        ["clean", "-fdq", "--"],
-    ] {
-        let args: Vec<&str> = head.into_iter().chain(tail()).collect();
-        let _ = git::run(&ctx.root, &args);
+fn body_of(command: &str, args: &[&str]) -> Result<String, String> {
+    if command == "ask" {
+        let body = stdin::piped(stdin::ASK_USAGE)?;
+        question::check_body(&body)?;
+        return Ok(body);
     }
-    let args: Vec<&str> = ["status", "--porcelain", "--untracked-files=all", "--"]
-        .into_iter()
-        .chain(tail())
-        .collect();
-    match git::run(&ctx.root, &args) {
-        Ok(left) if left.is_empty() => format!("{why}; rolled back"),
-        Ok(left) => format!(
-            "{why}; rolling back failed, still changed: {}",
-            left.replace('\n', ", ")
-        ),
-        Err(e) => format!("{why}; rolling back could not be checked: {e}"),
+    if command == "task" && args.contains(&"--body") {
+        return stdin::piped(stdin::TASK_USAGE);
     }
+    Ok(String::new())
 }
 
 fn execute(command: &str, args: &[String]) -> Result<String, String> {
@@ -130,29 +135,25 @@ fn execute(command: &str, args: &[String]) -> Result<String, String> {
     if command == "request" {
         return request::command(&args, &here);
     }
-    let body = if command == "ask" {
-        let body = stdin::piped(stdin::ASK_USAGE)?;
-        question::check_body(&body)?;
-        body
-    } else {
-        String::new()
-    };
+    let body = body_of(command, &args)?;
     flush::quietly(&here);
     let ctx = Ctx::open(&here)?;
     let date = text::today();
     if command == "adr" {
         if git::current_branch(&ctx.root) == ctx.settings.branches.main {
-            return Err("an ADR is a doc: make it on a branch, `just start <ID> docs`".into());
+            return Err("an ADR is a doc: make it on a branch, `just start <ID>`".into());
         }
-        let path = adr::add(&ctx, args[0], &date)?;
+        let topic = flags::one(&args, "topic");
+        let path = adr::add(&ctx, args[0], topic.as_deref(), &date)?;
         crate::lists::rewrite(&ctx.root, crate::lists::bare(&ctx.settings.places.adrs))?;
         return Ok(format!("wrote {path}"));
     }
+    let named = named::args(&ctx, command, &args)?;
     recorded(
         &ctx,
         &Call {
             command,
-            args,
+            args: named.iter().map(String::as_str).collect(),
             body,
             date,
         },
@@ -171,7 +172,7 @@ pub fn flush_here() {
 
 pub fn dispatch(command: &str, args: &[String]) -> Option<i32> {
     if command == "tool-untouched" {
-        return Some(staged::run());
+        return Some(staged::run(args));
     }
     if command == "capture-answers" {
         answers::run();

@@ -77,7 +77,7 @@ pub fn check(repo: &Repo) -> rusqlite::Result<Vec<Problem>> {
         problems.push(Problem {
             path: entry.into(),
             line: 0,
-            check: "S-8",
+            check: "S-8 warn",
             message: format!("not in {folder}/README.md"),
         });
     }

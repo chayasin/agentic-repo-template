@@ -32,6 +32,13 @@ fn unfinished_tasks(repo: &Repo) -> rusqlite::Result<HashSet<String>> {
     rows.collect()
 }
 
+fn tool_example(target: &str) -> bool {
+    target
+        .strip_prefix(crate::contracts::TOOL)
+        .and_then(|rest| rest.strip_prefix('/'))
+        .is_some_and(|name| name.ends_with(".example.json") || name.ends_with(".cases.tsv"))
+}
+
 pub fn check(repo: &Repo) -> rusqlite::Result<Vec<Problem>> {
     let anchors = headings(repo)?;
     let unfinished = unfinished_tasks(repo)?;
@@ -48,9 +55,10 @@ pub fn check(repo: &Repo) -> rusqlite::Result<Vec<Problem>> {
     })?;
     let mut problems = Vec::new();
     let left = super::branch::records_left_to_main(repo);
+    let published = !repo.files.iter().any(|f| tool_example(f));
     for row in rows {
         let (path, target, anchor, line) = row?;
-        if left(&path) {
+        if left(&path) || (published && tool_example(&target)) {
             continue;
         }
         let message =

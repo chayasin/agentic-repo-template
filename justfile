@@ -31,21 +31,27 @@ symbol name: tools
     @"{{repo}}" symbol "$1"
 
 [positional-arguments]
-sql query: tools
-    @"{{repo}}" sql "$1"
+sql query *flags: tools
+    @"{{repo}}" sql "$@"
 
 test:
     @cd tools/repo && ./cargo.sh test --release --quiet
 
 [positional-arguments]
 check part="all" message="":
-    @fast=no; if [ "$1" = "all" ] && [ -n "$2" ] && just tools && "{{repo}}" tool-untouched 2>/dev/null; then fast=yes; fi; if { [ "$1" = "all" ] && [ "$fast" = "no" ]; } || [ "$1" = "rust" ]; then cd tools/repo && cargo fmt --check && ./cargo.sh clippy --release --quiet --all-targets -- -D warnings && ./cargo.sh test --release --quiet && ./cargo.sh build --release --quiet; fi
-    @if [ "$1" = "all" ] || [ "$1" = "contracts" ]; then just tools && "{{repo}}" contracts; fi
+    @just tools && "{{repo}}" cached "$@"
+
+[private]
+[positional-arguments]
+check-run part="all" message="":
+    @fast=no; if [ "$1" = "all" ] && [ -n "$2" ] && just tools && "{{repo}}" tool-untouched 2>/dev/null; then fast=yes; fi; if [ "$1" = "changed" ] && just tools && "{{repo}}" tool-untouched --since "${2:-main}" 2>/dev/null; then fast=yes; fi; if { { [ "$1" = "all" ] || [ "$1" = "changed" ]; } && [ "$fast" = "no" ]; } || [ "$1" = "rust" ]; then cd tools/repo && cargo fmt --check && ./cargo.sh clippy --release --quiet --all-targets -- -D warnings && ./cargo.sh test --release --quiet && ./cargo.sh build --release --quiet; fi
+    @if [ "$1" = "all" ] || [ "$1" = "changed" ] || [ "$1" = "contracts" ]; then just tools && "{{repo}}" contracts; fi
     @if [ "$1" = "slow" ]; then cd tools/repo && ./cargo.sh test --release --quiet -- --ignored; fi
-    @if [ "$1" = "all" ] || [ "$1" = "structure" ]; then just tools && if [ -n "$2" ]; then "{{repo}}" check --message "$2"; else "{{repo}}" check; fi; fi
+    @if [ "$1" = "all" ] || [ "$1" = "changed" ] || [ "$1" = "structure" ]; then just tools && if [ "$1" != "changed" ] && [ -n "$2" ]; then "{{repo}}" check --message "$2"; else "{{repo}}" check; fi; fi
 
 [positional-arguments]
 commit file:
+    just lists
     git add -A
     just check all "$1"
     git commit --no-verify -F "$1"
@@ -65,13 +71,20 @@ next *n: tools
 lists: tools
     @"{{repo}}" lists
 
+stale: tools
+    @"{{repo}}" stale
+
+[positional-arguments]
+progress *args: tools
+    @"{{repo}}" progress "$@"
+
 [positional-arguments]
 request *flags: tools
     @"{{repo}}" request "$@"
 
 [positional-arguments]
-adr title: tools
-    @"{{repo}}" adr "$1"
+adr title *flags: tools
+    @"{{repo}}" adr "$@"
 
 [positional-arguments]
 ask title: tools
@@ -84,6 +97,13 @@ answer id request answer went_to: tools
 [positional-arguments]
 task milestone title *flags: tools
     @"{{repo}}" task "$@"
+
+[positional-arguments]
+parent goal *ids: tools
+    @"{{repo}}" parent "$@"
+
+migrate-tracking: tools
+    @"{{repo}}" migrate-tracking
 
 [positional-arguments]
 want what request *flags: tools
@@ -114,8 +134,8 @@ session slug title: tools
     @"{{repo}}" session "$1" "$2"
 
 [positional-arguments]
-start id type="feature": tools
-    @"{{repo}}" start "$1" "$2"
+start id: tools
+    @"{{repo}}" start "$1"
 
 [positional-arguments]
 hotfix id line: tools
@@ -143,3 +163,7 @@ abandon id: tools
 
 branches: tools
     @"{{repo}}" branches
+
+[positional-arguments]
+flow *knob: tools
+    @"{{repo}}" flow "$@"

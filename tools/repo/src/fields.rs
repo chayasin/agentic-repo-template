@@ -3,6 +3,11 @@ use serde_yaml_ng::Value;
 use std::collections::HashMap;
 use std::sync::LazyLock;
 
+mod agents;
+mod flat;
+pub use agents::TITLE as AGENTS_TITLE;
+pub use flat::file_fields;
+
 pub struct Field {
     pub key: String,
     pub idx: i64,
@@ -22,9 +27,11 @@ static HEADER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?s)\A---\n(.*?)\n---\n").expect("re"));
 static TITLE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^# (.*)$").expect("re"));
 static ADR_TITLE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"(?m)^# ADR-\d{4} — (.+)$").expect("re"));
+    LazyLock::new(|| Regex::new(r"(?m)^# (?:ADR-\d{4}|t?adr-\d+) — (.+)$").expect("re"));
 static NOW: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^## Now$").expect("re"));
 static H2: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^## ").expect("re"));
+static STEPS: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^## Steps\s*$").expect("re"));
+static STEP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^\s*- \[( |x|X)\] ").expect("re"));
 
 fn number(n: &serde_yaml_ng::Number) -> String {
     match n.as_f64() {
@@ -72,22 +79,39 @@ fn header_fields(block: &str) -> Vec<Field> {
     let Ok(Value::Mapping(map)) = serde_yaml_ng::from_str::<Value>(block) else {
         return Vec::new();
     };
-    let mut found = Vec::new();
     let plain = plain_integers(block);
-    for (key, value) in &map {
-        let Some(key) = key.as_str() else { continue };
-        if let (Value::String(_), Some(int)) = (value, plain.get(key)) {
-            found.push(field(key, -1, int.clone()));
-            continue;
-        }
-        if let Value::Sequence(items) = value {
-            let strings = items.iter().filter_map(scalar);
-            found.extend(strings.zip(0..).map(|(v, i)| field(key, i, v)));
-        } else if let Some(text) = scalar(value) {
-            found.push(field(key, -1, text));
+    let mut found = flat::flattened(&map, false);
+    for f in found.iter_mut().filter(|f| f.idx == -1) {
+        if let Some(int) = plain.get(f.key.as_str()) {
+            f.value.clone_from(int);
         }
     }
     found
+}
+
+fn header_only(text: &str) -> Vec<Field> {
+    HEADER
+        .captures(text)
+        .map_or_else(Vec::new, |block| header_fields(&block[1]))
+}
+
+fn steps_of(body: &str) -> Vec<Field> {
+    let Some(at) = STEPS.find(body) else {
+        return Vec::new();
+    };
+    let section = H2.split(&body[at.end()..]).next().unwrap_or("");
+    let marks: Vec<String> = STEP
+        .captures_iter(section)
+        .map(|c| c[1].to_owned())
+        .collect();
+    if marks.is_empty() {
+        return Vec::new();
+    }
+    let done = marks.iter().filter(|m| m.as_str() != " ").count();
+    vec![
+        field("steps", -1, marks.len().to_string()),
+        field("steps_done", -1, done.to_string()),
+    ]
 }
 
 pub fn now_of(body: &str) -> String {
@@ -122,6 +146,7 @@ fn body_fields(kind: &str, body: &str) -> Vec<Field> {
         "session" => found.push(field("now", -1, now_of(body))),
         "question" | "requirement" => found.extend(sections_of(body)),
         "request" => found.extend(messages_of(body)),
+        "task" => found.extend(steps_of(body)),
         _ => {}
     }
     found
@@ -137,7 +162,10 @@ pub fn record_fields(kind: &str, text: &str) -> Vec<Field> {
         body = &text[block.get(0).map_or(0, |m| m.end())..];
         found = header_fields(&block[1]);
         found.retain(|f| {
-            !matches!(f.key.as_str(), "#" | "now" | "lines") && !f.key.starts_with("## ")
+            !matches!(
+                f.key.as_str(),
+                "#" | "now" | "lines" | "steps" | "steps_done"
+            ) && !f.key.starts_with("## ")
         });
     }
     found.extend(body_fields(kind, body));

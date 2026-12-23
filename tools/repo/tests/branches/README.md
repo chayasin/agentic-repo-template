@@ -16,4 +16,7 @@ They are the TypeScript tests of `flow.test.ts`, ported; the name tests are unit
 | [releases.rs](releases.rs) | `release` in order and a hotfix landed on its release line and picked onto main |
 | [landing.rs](landing.rs) | Records commands during a land's check, lands queued one at a time, a land that waits too long, a review that lands nothing, status and `branches` |
 | [races.rs](races.rs) | A folder left at the old lock name; two starts of one task at once |
-| [reapprove.rs](reapprove.rs) | `reapprove` carries an approval over a rebase whose conflict was resolved without changing the branch's own changes, and refuses when they changed (a line, its indentation, its function), when the approval is another task's, when the head is approved already, or when no reason is given |
+| [reapprove.rs](reapprove.rs) | `reapprove` carries an approval over a rebase whose conflict was resolved without changing the branch's own changes, and refuses when they changed (a line, its indentation, its function), when the approval is another task's, when the head is approved already, or when no reason is given; accepts main's dated line kept beside its own, either order, and refuses it with a hand edit |
+| [scoped.rs](scoped.rs) | `land` asks for the check scoped to the change; `tool-untouched --since` by path; a release runs the whole check |
+| [verdicts.rs](verdicts.rs) | `review` writes the verdict line from the findings, refuses an approval with a must-fix, a `changes` with none, a round past `reviewRounds`; `land` writes `Check-Warnings:` and carries the builder's lines |
+| [profile.rs](profile.rs) | `flow` prints the profile and a knob; the profile decides the Rust checks at land and the check before an approval; an unnamed profile stops a land |

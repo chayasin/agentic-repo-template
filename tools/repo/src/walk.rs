@@ -21,7 +21,10 @@ pub struct Tree {
 const INDEXED: [&str; 5] = ["md", "ts", "tsx", "rs", "json"];
 const SKIPPED_FILES: [&str; 3] = ["bun.lock", "package-lock.json", "Cargo.lock"];
 
-fn indexed(name: &str) -> bool {
+fn indexed(path: &str, name: &str) -> bool {
+    if path == crate::settings::SETTINGS_PATH {
+        return true;
+    }
     let ext = Path::new(name)
         .extension()
         .and_then(|e| e.to_str())
@@ -39,10 +42,10 @@ fn file_entry(dirent: &DirEntry, path: String, name: &str) -> Option<Entry> {
         .as_nanos();
     let mtime = i64::try_from(nanos).ok()?;
     Some(Entry {
+        indexed: indexed(&path, name),
         path,
         mtime,
         size: i64::try_from(meta.len()).ok()?,
-        indexed: indexed(name),
     })
 }
 

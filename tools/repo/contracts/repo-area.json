@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Area file header, docs/contracts/repo/area.md, version 0.1",
+  "type": "object",
+  "required": ["name", "description", "status"],
+  "additionalProperties": false,
+  "properties": {
+    "name": { "$ref": "repo-common.json#/$defs/name" },
+    "description": { "$ref": "repo-common.json#/$defs/description" },
+    "owner": { "type": "string", "pattern": "^[^\\s][^\\n]*[^\\s]$|^[^\\s]$", "maxLength": 80 },
+    "status": { "enum": ["active", "orphan", "retired"] },
+    "paths": { "$ref": "repo-common.json#/$defs/paths" },
+    "exclude": { "$ref": "repo-common.json#/$defs/paths" },
+    "docs": { "$ref": "repo-common.json#/$defs/paths" },
+    "aliases": { "$ref": "repo-common.json#/$defs/names" },
+    "parent": { "$ref": "repo-common.json#/$defs/name" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "active" } }, "required": ["status"] },
+      "then": { "required": ["owner"] }
+    },
+    {
+      "if": { "properties": { "status": { "const": "orphan" } }, "required": ["status"] },
+      "then": { "not": { "required": ["owner"] } }
+    }
+  ],
+  "dependentSchemas": {
+    "exclude": { "required": ["paths"], "properties": { "paths": { "minItems": 1 } } }
+  }
+}

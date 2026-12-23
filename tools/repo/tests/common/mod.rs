@@ -8,6 +8,7 @@ pub fn write(root: &Path, path: &str, text: &str) {
     fs::write(full, text).expect("write");
 }
 
+#[allow(dead_code)]
 pub fn repo(root: &Path, args: &[&str]) -> (bool, String) {
     let out = Command::new(env!("CARGO_BIN_EXE_repo"))
         .args(args)

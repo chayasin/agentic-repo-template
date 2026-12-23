@@ -79,7 +79,9 @@ fn a_rebase_with_a_trivial_conflict_drops_the_approval_and_reapprove_carries_it(
         .expect("reapprove");
     assert!(said.contains("approve, carried from"), "{said}");
     let carried = note(&r, &tree);
-    assert!(carried.starts_with("approve\nreads well\n"), "{carried}");
+    let first = "approve task=D-1 round=1 must=0 should=0 carried-from=";
+    assert!(carried.starts_with(first), "{carried}");
+    assert!(carried.contains("\nreads well\n"), "{carried}");
     assert!(
         carried.contains("reapproved at") && carried.contains("kept both lines in src/many.ts"),
         "{carried}"
@@ -204,4 +206,49 @@ fn reapprove_accepts_a_line_that_stayed_beside_the_neighbour_main_changed() {
     let kept = "k:\n  a: 10\n  x: 0\n  b: 20\n  c: 3\n  d: 4\n  e: 5\n  f: 60\n  g: 70\n";
     let (_, said) = reapproved(kept, SEVEN, &branch, &main_changes(SEVEN));
     assert!(said.is_ok(), "{said:?}");
+}
+
+const LOG: &str =
+    "# Log\n\n*Status: accepted, 2026-12-18.*\n*2026-12-18, feat-1: first.*\n\nBody.\n";
+
+fn dated(id: &str) -> String {
+    LOG.replace(
+        "first.*\n",
+        &format!("first.*\n*2026-12-19, {id}: a line.*\n"),
+    )
+}
+
+#[test]
+fn reapprove_accepts_a_rebase_that_merged_main_s_dated_line_beside_its_own() {
+    let both = dated("feat-3").replace("line.*\n", "line.*\n*2026-12-19, feat-2: a line.*\n");
+    let (_, said) = reapproved(&both, LOG, &dated("feat-2"), &dated("feat-3"));
+    assert!(said.is_ok(), "{said:?}");
+    let other = dated("feat-2").replace("line.*\n", "line.*\n*2026-12-19, feat-3: a line.*\n");
+    let (_, said) = reapproved(&other, LOG, &dated("feat-2"), &dated("feat-3"));
+    assert!(said.is_ok(), "{said:?}");
+}
+
+#[test]
+fn reapprove_refuses_a_rebase_that_merged_main_s_dated_line_and_a_hand_edit() {
+    let both = dated("feat-3").replace("line.*\n", "line.*\n*2026-12-19, feat-2: a line.*\n");
+    let (_, said) = reapproved(
+        &both.replace("Body.", "Body, edited."),
+        LOG,
+        &dated("feat-2"),
+        &dated("feat-3"),
+    );
+    assert!(
+        said.expect_err("edited")
+            .contains("just review D-1 approve")
+    );
+    let (_, said) = reapproved(
+        &both.replace("feat-2: a line", "feat-2: a longer line"),
+        LOG,
+        &dated("feat-2"),
+        &dated("feat-3"),
+    );
+    assert!(
+        said.expect_err("edited")
+            .contains("just review D-1 approve")
+    );
 }

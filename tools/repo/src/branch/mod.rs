@@ -2,10 +2,14 @@ mod abandon;
 mod changes;
 mod current;
 mod diffparse;
+mod finish;
+pub mod flow;
 pub mod git;
 mod land;
 pub mod lock;
+mod lookup;
 pub mod names;
+mod outcome;
 mod rebase;
 pub mod records;
 mod release;
@@ -34,9 +38,10 @@ impl Ctx {
 
 const TAIL_LINES: usize = 40;
 
-pub fn just_check(cwd: &Path) -> Result<(), String> {
+pub fn just_check(cwd: &Path, part: &[&str]) -> Result<(), String> {
     let out = Command::new("just")
         .arg("check")
+        .args(part)
         .current_dir(cwd)
         .output()
         .map_err(|e| format!("just check could not run: {e}"))?;
@@ -53,7 +58,7 @@ pub fn just_check(cwd: &Path) -> Result<(), String> {
     Err(tail.join("\n"))
 }
 
-const USAGE: &str = "abandon <task ID> | start <task ID> [feature|fix|docs|chore] | hotfix <task ID> <X.Y> | review <task ID> approve|changes \"<notes>\" | reapprove <task ID> \"<what the rebase changed, and why>\" | land <task ID> \"<the result in one line>\" | release <X.Y.Z | X.Y.Z-rc.N> | branches";
+const USAGE: &str = "abandon <task ID> | start <task ID> | hotfix <task ID> <X.Y> | review <task ID> approve|changes \"<notes>\" | reapprove <task ID> \"<what the rebase changed, and why>\" | land <task ID> \"<the result in one line>\" | release <X.Y.Z | X.Y.Z-rc.N> | branches | flow [<knob>]";
 
 fn arg(args: &[String], at: usize) -> Result<&str, String> {
     args.get(at)
@@ -98,55 +103,32 @@ fn branches(ctx: &Ctx) -> Result<String, String> {
     Ok(lines.join("\n"))
 }
 
-fn landed(id: &str, l: &land::Landed) -> String {
-    let picked = l
-        .picked
-        .as_ref()
-        .map_or(String::new(), |p| format!(", picked onto main as {p}"));
-    format!(
-        "{} landed on {} as {}{picked}\nlanded {id} as {}",
-        l.branch, l.onto, l.commit, l.commit
-    )
-}
-
-fn land_command(here: &Path, args: &[String]) -> Result<String, String> {
-    let id = arg(args, 0).map_err(|e| not_landed(&e))?;
-    let result = arg(args, 1).map_err(|e| not_landed(&e))?;
-    let ctx = Ctx::open(&git::main_tree(here)).map_err(|e| not_landed(&e))?;
-    match land::land(&ctx, id, result) {
-        Ok(done) => Ok(landed(id, &done)),
-        Err(land::Failure::Before(why)) => Err(not_landed(&why)),
-        Err(land::Failure::After { commit, onto, why }) => {
-            let (step, output) = why.split_once('\n').unwrap_or((&why, ""));
-            Err(format!(
-                "failed step: closing {id}: {step}\n{output}\nlanded {id} as {commit} on {onto}, but closing the task failed; finish it with just done {id} \"<result>\" once the cause above is fixed"
-            ))
-        }
+fn named(here: &Path, command: &str, args: &[String]) -> Result<Vec<String>, String> {
+    let mut args = args.to_vec();
+    let takes_task = ["start", "hotfix", "land", "review", "reapprove", "abandon"];
+    if let Some(first) = args.first_mut().filter(|_| takes_task.contains(&command)) {
+        *first = records::task_id(&Ctx::open(&git::main_tree(here))?, first)?;
     }
-}
-
-fn not_landed(why: &str) -> String {
-    let (step, output) = why.split_once('\n').unwrap_or((why, ""));
-    if output.trim().is_empty() {
-        return format!("not landed: {step}");
-    }
-    format!("failed step: {step}\n{output}\nnot landed: {step}")
+    Ok(args)
 }
 
 fn execute(command: &str, args: &[String]) -> Result<String, String> {
     let here = std::env::current_dir().map_err(|e| e.to_string())?;
+    let args = &named(&here, command, args)?;
     match command {
         "start" => {
-            let kind = args
-                .get(1)
-                .filter(|k| !k.is_empty())
-                .map_or("feature", String::as_str);
-            start::start(&Ctx::open(&here)?, arg(args, 0)?, kind).map(|s| started(&s))
+            if args.len() > 1 {
+                return Err(
+                    "start takes the task ID only; the branch type is its kind file's branchType"
+                        .into(),
+                );
+            }
+            start::start(&Ctx::open(&here)?, arg(args, 0)?).map(|s| started(&s))
         }
         "hotfix" => {
             start::hotfix(&Ctx::open(&here)?, arg(args, 0)?, arg(args, 1)?).map(|s| started(&s))
         }
-        "land" => land_command(&here, args),
+        "land" => outcome::land_command(&here, args),
         "review" => review::review(
             &Ctx::open(&git::main_tree(&here))?,
             arg(args, 0)?,
@@ -159,6 +141,10 @@ fn execute(command: &str, args: &[String]) -> Result<String, String> {
             arg(args, 1)?,
         ),
         "abandon" => abandon::abandon(&Ctx::open(&git::main_tree(&here))?, arg(args, 0)?),
+        "flow" => crate::branch::flow::show(
+            &Ctx::open(&git::main_tree(&here))?.settings,
+            args.first().map(String::as_str),
+        ),
         "release" => release::release(&Ctx::open(&here)?, arg(args, 0)?)
             .map(|(tag, n)| format!("tagged {tag}, {n} task(s); push it when the owner asks")),
         _ => branches(&Ctx::open(&here)?),
@@ -175,6 +161,7 @@ pub fn dispatch(command: &str, args: &[String]) -> Option<i32> {
         "release",
         "branches",
         "abandon",
+        "flow",
     ]
     .contains(&command)
     {

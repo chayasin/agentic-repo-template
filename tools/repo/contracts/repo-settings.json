@@ -1,0 +1,515 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "The settings, docs/conventions/settings.yaml read as JSON, docs/contracts/repo/settings/README.md, version 0.9",
+  "type": "object",
+  "required": [
+    "description", "lengths", "skippedFolders", "ownerPaths", "rootFiles", "fileLines", "places",
+    "names", "tasks", "filing", "statuses", "statusExempt", "mapHop", "mapExempt", "warnOnly",
+    "retiredWords", "imports", "branches", "flow", "exceptions"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "description": { "$ref": "#/$defs/prose" },
+    "lengths": {
+      "type": "object",
+      "required": ["description", "aim", "limit", "nowAim"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "aim": { "$ref": "#/$defs/count" },
+        "limit": { "$ref": "#/$defs/count" },
+        "nowAim": { "$ref": "#/$defs/count" },
+        "alwaysLoaded": { "$ref": "repo-common.json#/$defs/paths" }
+      }
+    },
+    "skippedFolders": { "$ref": "#/$defs/fileNames" },
+    "ownerPaths": { "$ref": "#/$defs/pathList" },
+    "rootFiles": { "$ref": "#/$defs/fileNames" },
+    "fileLines": {
+      "type": "object",
+      "required": ["description", "limit", "testLimit", "extensions"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "limit": { "$ref": "#/$defs/count" },
+        "testLimit": { "$ref": "#/$defs/count" },
+        "extensions": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z0-9]+$", "maxLength": 10 }
+        }
+      }
+    },
+    "places": {
+      "type": "object",
+      "required": ["description", "requests", "adrs", "questions", "tasks", "requirements", "sessions", "reference", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "requests": { "$ref": "#/$defs/folder" },
+        "adrs": { "$ref": "#/$defs/folder" },
+        "questions": { "$ref": "#/$defs/folder" },
+        "tasks": { "$ref": "#/$defs/folder" },
+        "requirements": { "$ref": "#/$defs/folder" },
+        "sessions": { "$ref": "#/$defs/folder" },
+        "reference": { "$ref": "#/$defs/folder" },
+        "status": { "allOf": [{ "$ref": "repo-common.json#/$defs/path" }, { "pattern": "\\.md$" }] },
+        "roles": { "$ref": "#/$defs/folder" },
+        "kinds": { "$ref": "#/$defs/folder" },
+        "areas": { "$ref": "#/$defs/folder" },
+        "pocs": { "$ref": "#/$defs/folder" },
+        "history": { "$ref": "#/$defs/folder" },
+        "migrations": { "$ref": "#/$defs/folder" }
+      }
+    },
+    "names": {
+      "type": "object",
+      "required": ["description", "request", "adr", "question", "task", "session", "kebab", "allowedUpper"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "request": { "$ref": "#/$defs/namePattern" },
+        "adr": { "$ref": "#/$defs/namePattern" },
+        "question": { "$ref": "#/$defs/namePattern" },
+        "task": { "$ref": "#/$defs/namePattern" },
+        "session": { "$ref": "#/$defs/namePattern" },
+        "kebab": { "$ref": "#/$defs/regex" },
+        "allowedUpper": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/fileName" } }
+      }
+    },
+    "tasks": {
+      "type": "object",
+      "required": ["description", "maxBuilders", "states", "milestones"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "maxBuilders": { "$ref": "#/$defs/count" },
+        "states": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/state" },
+          "allOf": [
+            { "contains": { "const": "open" } },
+            { "contains": { "const": "claimed" } },
+            { "contains": { "const": "blocked" } },
+            { "contains": { "const": "done" } },
+            { "contains": { "const": "dropped" } }
+          ]
+        },
+        "kinds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "repo-common.json#/$defs/kindName" }
+        },
+        "defaultKind": { "$ref": "repo-common.json#/$defs/kindName" },
+        "sectionsFrom": { "$ref": "repo-common.json#/$defs/date" },
+        "milestones": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["id", "title", "prefix", "list"],
+            "additionalProperties": false,
+            "properties": {
+              "id": { "type": "string", "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$", "maxLength": 40 },
+              "title": { "$ref": "#/$defs/line" },
+              "prefix": { "type": "string", "pattern": "^([A-Z]{1,2}|[a-z][a-z0-9]*)$", "maxLength": 12 },
+              "list": { "$ref": "#/$defs/mdName" },
+              "due": { "$ref": "repo-common.json#/$defs/date" }
+            }
+          }
+        }
+      }
+    },
+    "filing": {
+      "type": "object",
+      "required": ["description", "maxEntries", "pageLines"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "maxEntries": { "$ref": "#/$defs/count" },
+        "pageLines": { "$ref": "#/$defs/count" },
+        "maxSlug": { "type": "integer", "minimum": 10 }
+      }
+    },
+    "requests": {
+      "type": "object",
+      "required": ["description", "repeatWindow"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "repeatWindow": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "statuses": {
+      "type": "object",
+      "required": ["description", "values"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "values": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z]+$", "not": { "enum": ["living", "historical", "reviewed", "version"] } }
+        }
+      }
+    },
+    "statusExempt": {
+      "type": "object",
+      "required": ["description", "noStatus", "noLength"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "noStatus": { "$ref": "repo-common.json#/$defs/paths" },
+        "noLength": { "$ref": "repo-common.json#/$defs/paths" }
+      }
+    },
+    "mapHop": {
+      "type": "object",
+      "required": ["description", "folders"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "folders": { "$ref": "repo-common.json#/$defs/paths" }
+      }
+    },
+    "mapExempt": {
+      "type": "object",
+      "required": ["description", "folders"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "folders": { "$ref": "repo-common.json#/$defs/paths" },
+        "under": { "$ref": "repo-common.json#/$defs/paths" }
+      }
+    },
+    "warnOnly": {
+      "type": "object",
+      "required": ["description", "checks"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "checks": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/check" } }
+      }
+    },
+    "retiredWords": {
+      "type": "object",
+      "required": ["description", "words", "exemptPaths"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "words": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["word", "use", "by"],
+            "additionalProperties": false,
+            "properties": {
+              "word": { "$ref": "#/$defs/line" },
+              "use": { "$ref": "#/$defs/line" },
+              "by": { "$ref": "#/$defs/decision" }
+            }
+          }
+        },
+        "exemptPaths": { "$ref": "repo-common.json#/$defs/paths" }
+      }
+    },
+    "imports": {
+      "type": "object",
+      "required": ["description", "scope", "packages", "allowed"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "scope": { "type": "string", "pattern": "^@[a-z0-9][a-z0-9-]*$" },
+        "packages": { "$ref": "repo-common.json#/$defs/path" },
+        "crates": { "$ref": "repo-common.json#/$defs/path" },
+        "cratePrefix": { "type": "string", "pattern": "^([a-z][a-z0-9]*(-[a-z0-9]+)*)?$" },
+        "allowed": {
+          "type": "object",
+          "propertyNames": { "$ref": "repo-common.json#/$defs/path" },
+          "additionalProperties": { "$ref": "repo-common.json#/$defs/paths" }
+        }
+      }
+    },
+    "branches": {
+      "type": "object",
+      "required": ["description", "main", "maxAgeDays", "staleHours", "worktrees"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "main": { "type": "string", "pattern": "^[a-z][a-z0-9/-]*$" },
+        "workTypes": { "$ref": "repo-common.json#/$defs/names" },
+        "maxAgeDays": { "$ref": "#/$defs/count" },
+        "staleHours": { "$ref": "#/$defs/count" },
+        "landWaitMinutes": { "$ref": "#/$defs/count" },
+        "worktrees": { "type": "string", "pattern": "^[^\\s]+$" }
+      }
+    },
+    "flow": {
+      "type": "object",
+      "required": ["description", "profile", "profiles"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "profile": { "$ref": "repo-common.json#/$defs/name" },
+        "profiles": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "$ref": "repo-common.json#/$defs/name" },
+          "additionalProperties": { "$ref": "#/$defs/flowProfile" }
+        }
+      }
+    },
+    "environments": {
+      "type": "object",
+      "required": ["description", "list"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "list": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "ref", "when", "approval"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "$ref": "repo-common.json#/$defs/name" },
+              "ref": { "$ref": "#/$defs/line" },
+              "when": { "$ref": "#/$defs/line" },
+              "approval": { "$ref": "#/$defs/line" }
+            }
+          }
+        }
+      }
+    },
+    "exceptions": {
+      "type": "object",
+      "required": ["description", "list"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "list": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["check", "path", "reason", "until"],
+            "additionalProperties": false,
+            "properties": {
+              "check": { "$ref": "#/$defs/check" },
+              "path": { "$ref": "repo-common.json#/$defs/path" },
+              "reason": { "$ref": "#/$defs/line" },
+              "until": { "$ref": "repo-common.json#/$defs/date" }
+            }
+          }
+        }
+      }
+    },
+    "adapt": {
+      "type": "object",
+      "required": ["description"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "themeRepeat": { "type": "integer", "minimum": 2 },
+        "chapterDays": { "$ref": "#/$defs/count" },
+        "staleAfterLands": { "$ref": "#/$defs/count" },
+        "living": { "$ref": "repo-common.json#/$defs/paths" },
+        "children": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "required": ["name", "repo"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "$ref": "repo-common.json#/$defs/name" },
+              "repo": { "$ref": "#/$defs/repo" }
+            }
+          }
+        }
+      }
+    },
+    "models": {
+      "type": "object",
+      "required": ["description", "names"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "names": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/model" } }
+      }
+    },
+    "ownerGated": {
+      "type": "object",
+      "required": ["description", "paths"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "paths": { "$ref": "repo-common.json#/$defs/paths" },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "field", "value"],
+            "additionalProperties": false,
+            "properties": {
+              "path": { "$ref": "repo-common.json#/$defs/path" },
+              "field": { "type": "string", "pattern": "^[a-z][A-Za-z0-9_]*$", "maxLength": 40 },
+              "value": { "$ref": "#/$defs/line" }
+            }
+          }
+        }
+      }
+    },
+    "template": {
+      "type": "object",
+      "required": ["description", "repo", "version", "commit", "applied"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "repo": { "$ref": "#/$defs/repo" },
+        "version": { "$ref": "repo-migration.json#/$defs/version" },
+        "commit": { "$ref": "repo-common.json#/$defs/commit" },
+        "applied": { "$ref": "repo-common.json#/$defs/date" }
+      }
+    },
+    "adrs": {
+      "type": "object",
+      "required": ["description", "topics"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "templateCommit": { "$ref": "repo-common.json#/$defs/commit" },
+        "aim": { "$ref": "#/$defs/count" },
+        "topics": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "$ref": "repo-common.json#/$defs/name" },
+          "additionalProperties": { "$ref": "#/$defs/line" }
+        }
+      }
+    },
+    "core": { "$ref": "#/$defs/pathList" },
+    "context": {
+      "type": "object",
+      "required": ["description", "budgetBytes"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "budgetBytes": { "type": "integer", "minimum": 1024 }
+      }
+    },
+    "ids": {
+      "type": "object",
+      "required": ["description", "reserved"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "reserved": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/idWord" } },
+        "aliases": {
+          "type": "object",
+          "propertyNames": { "enum": ["R", "Q", "RQ", "LS", "ADR"] },
+          "additionalProperties": { "$ref": "#/$defs/idWord" }
+        }
+      }
+    },
+    "checkProfiles": {
+      "type": "object",
+      "required": ["description", "profiles"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "profiles": {
+          "type": "object",
+          "propertyNames": { "$ref": "repo-common.json#/$defs/name" },
+          "additionalProperties": {
+            "type": "object",
+            "required": ["paths", "off", "reason"],
+            "additionalProperties": false,
+            "properties": {
+              "paths": { "$ref": "#/$defs/folders" },
+              "off": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/check" } },
+              "reason": { "$ref": "#/$defs/line" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "prose": { "type": "string", "pattern": "^[^\\s]", "maxLength": 2000 },
+    "line": { "type": "string", "pattern": "^[^\\s]([^\\n]*[^\\s])?$", "maxLength": 200 },
+    "count": { "type": "integer", "minimum": 1 },
+    "regex": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "namePattern": {
+      "type": "object",
+      "required": ["pattern"],
+      "additionalProperties": false,
+      "properties": { "pattern": { "$ref": "#/$defs/regex" } }
+    },
+    "fileName": { "type": "string", "pattern": "^[A-Za-z0-9_.][A-Za-z0-9_.-]*$", "not": { "enum": [".", ".."] }, "maxLength": 80 },
+    "mdName": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*\\.md$", "maxLength": 80 },
+    "fileNames": {
+      "type": "object",
+      "required": ["description", "names"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "names": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/fileName" } }
+      }
+    },
+    "folder": { "allOf": [{ "$ref": "repo-common.json#/$defs/path" }, { "pattern": "/$" }] },
+    "folders": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/$defs/folder" } },
+    "pathList": {
+      "type": "object",
+      "required": ["description", "paths"],
+      "additionalProperties": false,
+      "properties": {
+        "description": { "$ref": "#/$defs/prose" },
+        "paths": { "$ref": "repo-common.json#/$defs/paths" }
+      }
+    },
+    "check": { "type": "string", "pattern": "^S-[1-9][0-9]*$" },
+    "decision": {
+      "anyOf": [
+        { "$ref": "repo-common.json#/$defs/taskId" },
+        { "$ref": "repo-common.json#/$defs/requestId" },
+        { "$ref": "repo-common.json#/$defs/adrId" }
+      ]
+    },
+    "state": {
+      "oneOf": [
+        { "$ref": "#/$defs/stateName" },
+        {
+          "type": "object",
+          "required": ["name", "like"],
+          "additionalProperties": false,
+          "properties": {
+            "name": { "allOf": [{ "$ref": "#/$defs/stateName" }, { "not": { "enum": ["open", "claimed", "blocked", "done", "dropped"] } }] },
+            "like": { "enum": ["open", "claimed", "blocked", "done", "dropped"] }
+          }
+        }
+      ]
+    },
+    "stateName": { "type": "string", "pattern": "^[a-z]+(-[a-z]+)*$", "maxLength": 30 },
+    "model": { "type": "string", "pattern": "^[a-z][a-z0-9.-]*$", "not": { "const": "inherit" }, "maxLength": 60 },
+    "idWord": { "type": "string", "pattern": "^[a-z][a-z0-9]{1,11}$" },
+    "repo": { "type": "string", "pattern": "^(https://[^\\s]+|git@[^\\s]+|[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_.-]+|\\.\\./(\\.?[^./\\s][^/\\s]*|\\.\\.[^/\\s]+))$", "maxLength": 200 },
+    "flowProfile": {
+      "type": "object",
+      "required": ["reviewHigh", "reviewLow", "reviewRounds", "secondReviewer", "rustAtLand", "quickPath", "quickPathMaxLines", "fullCheckBeforeReview"],
+      "additionalProperties": false,
+      "properties": {
+        "reviewHigh": { "$ref": "#/$defs/model" },
+        "reviewLow": { "$ref": "#/$defs/model" },
+        "reviewRounds": { "$ref": "#/$defs/count" },
+        "secondReviewer": { "type": "boolean" },
+        "rustAtLand": { "enum": ["scoped", "always"] },
+        "quickPath": { "type": "boolean" },
+        "quickPathMaxLines": { "type": "integer", "minimum": 0 },
+        "fullCheckBeforeReview": { "type": "boolean" }
+      }
+    }
+  }
+}

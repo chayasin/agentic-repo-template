@@ -146,9 +146,14 @@ pub fn superseded_links(repo: &Repo) -> Vec<Problem> {
         format!("{}/", bare(&p.sessions)),
         format!("{}/", bare(&p.requests)),
     ];
+    let decisions = format!("{}/", bare(&p.adrs));
     let mut found = Vec::new();
     for (path, text) in repo.texts().iter() {
-        if old.contains(path) || starts_with_any(path, &skipped) {
+        let rel = path.strip_prefix(&decisions);
+        let listed = rel.is_some_and(|r| {
+            crate::filing::adr::is_split_page(r) || r == "README.md" || r.ends_with("/README.md")
+        });
+        if listed || old.contains(path) || starts_with_any(path, &skipped) {
             continue;
         }
         for u in uses(path, text).iter().filter(|u| old.contains(&u.target)) {

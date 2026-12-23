@@ -1,11 +1,15 @@
 use crate::code::resolve_import;
+use crate::ids::Ids;
 use crate::kinds::Kinds;
 use crate::read::{Parsed, Source, parse};
 use crate::store::remove_file;
 use crate::walk::{Entry, Tree};
+use plan::{Plan, stale};
+
+mod plan;
 use rayon::prelude::*;
 use rusqlite::{Connection, params};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 use std::path::Path;
 
 pub struct Built {
@@ -14,28 +18,7 @@ pub struct Built {
     pub removed: usize,
 }
 
-struct Known {
-    hash: i64,
-    mtime: i64,
-    size: i64,
-}
-
-fn known(db: &Connection) -> rusqlite::Result<HashMap<String, Known>> {
-    let mut statement = db.prepare("SELECT path, hash, mtime, size FROM files")?;
-    let rows = statement.query_map([], |r| {
-        Ok((
-            r.get::<_, String>(0)?,
-            Known {
-                hash: r.get(1)?,
-                mtime: r.get(2)?,
-                size: r.get(3)?,
-            },
-        ))
-    })?;
-    rows.collect()
-}
-
-fn read_changed(root: &Path, kinds: &Kinds, stale: &[&Entry]) -> Vec<Parsed> {
+fn read_changed(root: &Path, kinds: &Kinds, ids: &Ids, stale: &[&Entry]) -> Vec<Parsed> {
     stale
         .par_iter()
         .filter_map(|e| {
@@ -45,6 +28,7 @@ fn read_changed(root: &Path, kinds: &Kinds, stale: &[&Entry]) -> Vec<Parsed> {
                 kind: kinds.of(&e.path),
                 text: &text,
                 stat: (e.mtime, e.size),
+                ids,
             }))
         })
         .collect()
@@ -124,42 +108,44 @@ pub fn resolve(from: &str, target: &str) -> String {
     parts.join("/")
 }
 
+fn store(db: &Connection, plan: &Plan, parsed: &[Parsed]) -> rusqlite::Result<usize> {
+    let mut changed = 0;
+    for p in parsed {
+        let same = plan.before.get(&p.path).is_some_and(|k| k.hash == p.hash);
+        if same && !plan.all {
+            db.prepare_cached("UPDATE files SET mtime = ?1, size = ?2 WHERE path = ?3")?
+                .execute(params![p.mtime, p.size, p.path])?;
+        } else {
+            write(db, p, &plan.present)?;
+            changed += 1;
+        }
+    }
+    Ok(changed)
+}
+
 pub fn build(
     db: &mut Connection,
     root: &Path,
     tree: &Tree,
-    kinds: &Kinds,
+    (kinds, ids): (&Kinds, &Ids),
 ) -> rusqlite::Result<Built> {
-    let before = known(db)?;
+    let words = format!("{} {}", kinds.signature(), ids.signature());
     let indexed: Vec<&Entry> = tree.files.iter().filter(|e| e.indexed).collect();
-    let stale: Vec<&Entry> = indexed
-        .iter()
-        .copied()
-        .filter(|e| {
-            before
-                .get(&e.path)
-                .is_none_or(|k| k.mtime != e.mtime || k.size != e.size)
-        })
-        .collect();
-    let parsed = read_changed(root, kinds, &stale);
-    let present: HashSet<&str> = indexed.iter().map(|e| e.path.as_str()).collect();
-    let gone: Vec<&String> = before
+    let plan = Plan::new(db, &indexed, &words)?;
+    let stale = stale(&plan, &indexed);
+    let parsed = read_changed(root, kinds, ids, &stale);
+    let gone: Vec<&String> = plan
+        .before
         .keys()
-        .filter(|p| !present.contains(p.as_str()))
+        .filter(|p| !plan.present.contains(p.as_str()))
         .collect();
     let tx = db.transaction()?;
-    let mut changed = 0;
-    for p in &parsed {
-        if before.get(&p.path).is_some_and(|k| k.hash == p.hash) {
-            tx.prepare_cached("UPDATE files SET mtime = ?1, size = ?2 WHERE path = ?3")?
-                .execute(params![p.mtime, p.size, p.path])?;
-        } else {
-            write(&tx, p, &present)?;
-            changed += 1;
-        }
-    }
+    let changed = store(&tx, &plan, &parsed)?;
     for path in &gone {
         remove_file(&tx, path)?;
+    }
+    if plan.all {
+        tx.execute("INSERT OR REPLACE INTO meta VALUES ('words', ?1)", [&words])?;
     }
     tx.commit()?;
     if changed + gone.len() > 0 {

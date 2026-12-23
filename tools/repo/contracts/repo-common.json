@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Shared parts of the repo formats, docs/contracts/repo/README.md",
+  "$defs": {
+    "name": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+      "maxLength": 40
+    },
+    "names": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/name" },
+      "uniqueItems": true
+    },
+    "description": {
+      "type": "string",
+      "pattern": "^[^\\s][^\\n]*[^\\s]$",
+      "maxLength": 200
+    },
+    "path": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.][A-Za-z0-9_./-]*$",
+      "not": { "pattern": "(^|/)\\.\\.?(/|$)|//" },
+      "maxLength": 200
+    },
+    "paths": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/path" },
+      "uniqueItems": true
+    },
+    "lessonId": {
+      "type": "string",
+      "pattern": "^lesson-[1-9][0-9]*$",
+      "maxLength": 20
+    },
+    "taskId": {
+      "type": "string",
+      "pattern": "^([A-Z]{1,2}|[a-z][a-z0-9]*(-[a-z][a-z0-9]*)*)-(0|[1-9][0-9]*)$",
+      "maxLength": 40
+    },
+    "kindName": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{1,11}$",
+      "not": { "enum": ["msg", "question", "req", "lesson", "adr", "tadr"] }
+    },
+    "taskWordId": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9]{1,11}-[1-9][0-9]*$",
+      "not": { "pattern": "^(msg|question|req|lesson|adr|tadr)-" },
+      "maxLength": 32
+    },
+    "questionId": {
+      "type": "string",
+      "pattern": "^question-[1-9][0-9]*$",
+      "maxLength": 24
+    },
+    "reqId": {
+      "type": "string",
+      "pattern": "^req-[1-9][0-9]*$",
+      "maxLength": 20
+    },
+    "adrId": {
+      "type": "string",
+      "pattern": "^t?adr-[1-9][0-9]*$",
+      "maxLength": 20
+    },
+    "line": {
+      "type": "string",
+      "pattern": "^[^\\s][^\\n]*[^\\s]$|^[^\\s]$",
+      "maxLength": 300
+    },
+    "requestId": {
+      "type": "string",
+      "pattern": "^(msg|R)-[0-9]{8}-[1-9][0-9]*$",
+      "maxLength": 22
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^([0-9a-f]{40}|[0-9a-f]{64})$"
+    },
+    "ref": {
+      "type": "string",
+      "pattern": "^(([A-Z]{1,2}|[a-z][a-z0-9]*(-[a-z][a-z0-9]*)*)-(0|[1-9][0-9]*)|(msg|R)-[0-9]{8}-[1-9][0-9]*|[0-9a-f]{7,64})$",
+      "maxLength": 64
+    },
+    "refs": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/ref" },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "date": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"
+    }
+  }
+}

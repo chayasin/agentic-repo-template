@@ -48,7 +48,7 @@ fn a_records_command_runs_while_a_land_checks_and_the_land_still_lands() {
     });
     assert_eq!(r.state("d-1-add-the-button.md"), "done");
     let subjects = r.subjects("main");
-    assert!(subjects.iter().any(|s| s == "records: D-3 opened"));
+    assert!(subjects.iter().any(|s| s == "records: feat-3 opened"));
     assert!(subjects.iter().any(|s| s == "D-1 Add the button"));
 }
 
@@ -163,4 +163,25 @@ fn a_settings_file_without_land_wait_minutes_still_lands_with_the_default() {
     started(&r, "D-1", "src/one.ts");
     r.repo(&r.root, &["land", "D-1", "x"]).expect("lands");
     assert_eq!(r.state("d-1-add-the-button.md"), "done");
+}
+
+#[test]
+fn a_goal_with_an_open_task_is_refused_before_the_rebase_and_the_check() {
+    let r = repo();
+    started(&r, "D-1", "src/one.ts");
+    r.repo(&r.root, &["parent", "D-1", "D-2"]).expect("parent");
+    let signal = r.dir.path().join("signal");
+    let refused = r
+        .with_env(
+            &r.root,
+            &["land", "D-1", "x"],
+            &[("STUB_SIGNAL", &signal.to_string_lossy())],
+        )
+        .expect_err("refused");
+    assert!(
+        refused.contains("D-1 is a goal with open tasks: D-2"),
+        "{refused}"
+    );
+    assert!(!signal.exists(), "the check ran");
+    assert_eq!(r.state("d-1-add-the-button.md"), "claimed");
 }

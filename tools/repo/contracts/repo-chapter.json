@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A history chapter's header, docs/contracts/repo/chapter.md, version 0.1",
+  "type": "object",
+  "required": ["milestone", "from", "to", "by"],
+  "additionalProperties": false,
+  "properties": {
+    "milestone": { "type": "string", "pattern": "^[A-Za-z0-9]+(-[A-Za-z0-9]+)*$", "maxLength": 40 },
+    "from": { "$ref": "repo-common.json#/$defs/date" },
+    "to": { "$ref": "repo-common.json#/$defs/date" },
+    "by": { "$ref": "repo-common.json#/$defs/taskId" },
+    "ends": { "type": "boolean" },
+    "frozen": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "allOf": [{ "$ref": "repo-common.json#/$defs/path" }, { "pattern": "\\.md$" }] }
+    }
+  }
+}

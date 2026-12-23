@@ -1,7 +1,6 @@
-use crate::settings::Branches;
 use regex::Regex;
 
-const TASK: &str = "([a-z]-[0-9]+)-[a-z0-9]+(?:-[a-z0-9]+)*";
+const TASK: &str = "([a-z]+-[0-9]+)-[a-z0-9]+(?:-[a-z0-9]+)*";
 const LINE: &str = "([0-9]+\\.[0-9]+)";
 
 #[derive(Debug, PartialEq)]
@@ -44,8 +43,33 @@ fn captures(pattern: &str, name: &str) -> Option<Vec<String>> {
     )
 }
 
-pub fn parse(name: &str, branches: &Branches) -> Branch {
-    if name == branches.main {
+fn spelled(id: &str) -> String {
+    match id.split_once('-') {
+        Some((word, _)) if word.len() == 1 => id.to_uppercase(),
+        _ => id.to_owned(),
+    }
+}
+
+pub struct Known {
+    pub main: String,
+    pub types: Vec<String>,
+}
+
+impl Known {
+    pub fn new(root: &std::path::Path, settings: &crate::settings::Settings) -> Self {
+        Known {
+            main: settings.branches.main.clone(),
+            types: crate::workkinds::branch_types(root, settings),
+        }
+    }
+
+    pub fn of(ctx: &super::Ctx) -> Self {
+        Self::new(&ctx.root, &ctx.settings)
+    }
+}
+
+pub fn parse(name: &str, known: &Known) -> Branch {
+    if name == known.main {
         return Branch::Main;
     }
     if let Some(c) = captures(&format!("^release/{LINE}$"), name) {
@@ -54,13 +78,11 @@ pub fn parse(name: &str, branches: &Branches) -> Branch {
     if let Some(c) = captures(&format!("^hotfix/{LINE}/{TASK}$"), name) {
         return Branch::Hotfix {
             line: c[0].clone(),
-            id: c[1].to_uppercase(),
+            id: spelled(&c[1]),
         };
     }
     match captures(&format!("^([a-z]+)/{TASK}$"), name) {
-        Some(c) if branches.work_types.contains(&c[0]) => Branch::Work {
-            id: c[1].to_uppercase(),
-        },
+        Some(c) if known.types.contains(&c[0]) => Branch::Work { id: spelled(&c[1]) },
         _ => Branch::Other,
     }
 }
@@ -68,7 +90,7 @@ pub fn parse(name: &str, branches: &Branches) -> Branch {
 pub fn slug_of_task_file(file: &str) -> String {
     let file = file.rsplit('/').next().unwrap_or(file);
     let stem = file.strip_suffix(".md").unwrap_or(file);
-    Regex::new("^[a-z]-[0-9]+-")
+    Regex::new("^[a-z]+-[0-9]+-")
         .expect("pattern")
         .replace(stem, "")
         .into_owned()
@@ -86,18 +108,39 @@ pub fn hotfix_branch(line: &str, id: &str, slug: &str) -> String {
 mod tests {
     use super::*;
 
-    fn settings() -> Branches {
-        Branches {
+    fn settings() -> Known {
+        Known {
             main: "main".into(),
-            work_types: ["feature", "fix", "docs", "chore"]
+            types: ["feature", "fix", "docs", "chore"]
                 .map(String::from)
                 .to_vec(),
-            max_age_days: 1,
-            stale_hours: 4,
-            max_diff_lines: 400,
-            land_wait_minutes: 60,
-            worktrees: "../{repo}.worktrees".into(),
         }
+    }
+
+    #[test]
+    fn a_task_word_id_is_read_from_a_branch_name_as_written() {
+        let b = settings();
+        assert_eq!(
+            parse("feature/feat-102-export-button", &b),
+            Branch::Work {
+                id: "feat-102".into()
+            }
+        );
+        assert_eq!(
+            parse("hotfix/1.4/fix-103-crash", &b),
+            Branch::Hotfix {
+                line: "1.4".into(),
+                id: "fix-103".into()
+            }
+        );
+        assert_eq!(
+            slug_of_task_file("2026/12/feat-102-export-button.md"),
+            "export-button"
+        );
+        assert_eq!(
+            work_branch("feature", "feat-102", "export"),
+            "feature/feat-102-export"
+        );
     }
 
     #[test]

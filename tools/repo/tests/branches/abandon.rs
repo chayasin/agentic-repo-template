@@ -29,8 +29,15 @@ fn commit_dated(tree: &std::path::Path, when: &str) {
 fn abandon_frees_a_claimed_task_and_keeps_its_branch_and_worktree() {
     let r = repo();
     r.repo(&r.root, &["start", "D-1"]).expect("start");
+    let file = r
+        .root
+        .join("records/tasks/d/0-999/0-99/d-1-add-the-button.md");
+    let claimed = std::fs::read_to_string(&file).expect("read");
+    assert!(claimed.contains("\nstarted: \"20"), "{claimed}");
     let out = r.repo(&r.root, &["abandon", "D-1"]).expect("abandon");
     assert!(out.contains("D-1 is open again"), "{out}");
+    let freed = std::fs::read_to_string(&file).expect("read");
+    assert!(!freed.contains("started:"), "{freed}");
     assert_eq!(r.state("d-1-add-the-button.md"), "open");
     assert_eq!(r.subjects("main")[0], "records: D-1 freed");
     assert_eq!(git_in(&r.root, &["status", "--porcelain"]), "");

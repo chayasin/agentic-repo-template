@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "POC card header, poc/<id>-<slug>/README.md, docs/contracts/repo/poc.md, version 0.1",
+  "type": "object",
+  "required": ["task", "state", "appetite", "expires", "measure"],
+  "additionalProperties": false,
+  "properties": {
+    "task": { "$ref": "repo-common.json#/$defs/taskWordId" },
+    "state": { "enum": ["running", "adopted", "adapted", "dropped", "inconclusive"] },
+    "appetite": { "type": "integer", "minimum": 1, "maximum": 10 },
+    "expires": { "$ref": "repo-common.json#/$defs/date" },
+    "measure": { "$ref": "repo-common.json#/$defs/line" },
+    "code": { "$ref": "repo-common.json#/$defs/commit" },
+    "promotes": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "repo-common.json#/$defs/taskWordId" }
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "state": { "const": "running" } } },
+      "then": { "not": { "anyOf": [{ "required": ["code"] }, { "required": ["promotes"] }] } }
+    },
+    {
+      "if": { "properties": { "state": { "enum": ["adopted", "adapted"] } } },
+      "then": { "required": ["promotes"] }
+    },
+    {
+      "if": { "properties": { "state": { "const": "dropped" } } },
+      "then": { "not": { "required": ["promotes"] } }
+    }
+  ]
+}

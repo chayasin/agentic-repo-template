@@ -1,5 +1,6 @@
 use super::land::with_tree;
 use super::{Ctx, git, just_check, records};
+use crate::branch::flow::RustAtLand;
 use std::path::Path;
 
 fn unmerged(path: &Path) -> Vec<String> {
@@ -87,6 +88,7 @@ fn same_outside_generated(path: &Path, old: (&str, &str), onto: &str) -> bool {
 }
 
 pub(super) fn rebase_and_check(ctx: &Ctx, branch: &str, onto: &str) -> Result<(), String> {
+    let scope = super::flow::profile_on(ctx, branch)?.rust_at_land;
     with_tree(ctx, branch, |path| {
         if !git::is_clean(path) {
             return Err(format!(
@@ -111,7 +113,11 @@ pub(super) fn rebase_and_check(ctx: &Ctx, branch: &str, onto: &str) -> Result<()
                 ));
             }
         }
-        just_check(path)
+        let part: &[&str] = match scope {
+            RustAtLand::Scoped => &["changed", onto],
+            RustAtLand::Always => &[],
+        };
+        just_check(path, part)
             .map_err(|out| format!("just check fails on {branch}; fix it, then land\n{out}"))
     })
 }

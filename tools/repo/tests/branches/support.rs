@@ -26,6 +26,7 @@ if [ "$1" = lists ]; then
     if [ -x ./own-lists.sh ]; then exec ./own-lists.sh; fi
     exec "$REPO_BIN" lists
 fi
+if [ -n "$STUB_LOG" ]; then echo "$@" >> "$STUB_LOG"; fi
 if [ -n "$STUB_SIGNAL" ]; then : > "$STUB_SIGNAL"; fi
 waited=0
 while [ -n "$STUB_WAIT" ] && [ ! -e "$STUB_WAIT" ] && [ "$waited" -lt 1200 ]; do
@@ -45,6 +46,8 @@ fi
 [ "${STUB_CHECK:-0}" != 0 ] && echo "stub check output: a test failed"
 exit "${STUB_CHECK:-0}"
 "#;
+
+const FEAT: &str = "---\nname: feat\ndescription: Builds.\nbranchType: feature\nsteps:\n  - { role: builder, gate: just check }\n---\n# feat\n";
 
 pub struct Repo {
     pub dir: TempDir,
@@ -90,14 +93,15 @@ pub fn repo() -> Repo {
     write(&root, "docs/conventions/settings.yaml", &settings());
     write(
         &root,
-        "records/tasks/d-1-add-the-button.md",
+        "records/tasks/d/0-999/0-99/d-1-add-the-button.md",
         &task("D-1", "Add the button"),
     );
     write(
         &root,
-        "records/tasks/d-2-fix-the-crash.md",
+        "records/tasks/d/0-999/0-99/d-2-fix-the-crash.md",
         &task("D-2", "Fix the crash"),
     );
+    write(&root, "docs/workflow/kinds/feat.md", FEAT);
     write(&root, "records/requests/README.md", "# Requests\n");
     write(&root, "records/questions/README.md", "# Questions\n");
     write(&root, "records/sessions/README.md", "# Sessions\n");
@@ -182,7 +186,8 @@ impl Repo {
     }
 
     pub fn state(&self, file: &str) -> String {
-        let text = fs::read_to_string(self.root.join("records/tasks").join(file)).expect("read");
+        let text = fs::read_to_string(self.root.join("records/tasks/d/0-999/0-99").join(file))
+            .expect("read");
         text.lines()
             .find_map(|l| l.strip_prefix("state: "))
             .unwrap_or("")

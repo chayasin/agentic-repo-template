@@ -1,6 +1,7 @@
 use super::calendar::{Entry, Spec, lists as calendar};
 use super::records::{Rec, load};
 use super::{Ctx, Lists, status};
+use crate::filing;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -13,7 +14,7 @@ static FILE: LazyLock<Regex> =
 #[derive(Clone)]
 pub struct Session {
     pub path: String,
-    pub file: String,
+    pub rel: String,
     pub date: String,
     pub order: i64,
     pub heading: String,
@@ -23,10 +24,10 @@ pub struct Session {
 fn session(folder: &str, rec: &Rec) -> Option<Session> {
     let file = rec.file();
     let date = rec.text("date");
-    let want = format!("{folder}/{}/{}/{file}", date.get(..4)?, date.get(5..7)?);
-    (FILE.is_match(file) && rec.path == want).then(|| Session {
+    let rel = filing::filed_rel(folder, &date, &rec.path)?;
+    FILE.is_match(file).then(|| Session {
         path: rec.path.clone(),
-        file: file.into(),
+        rel,
         date,
         order: rec.number("order"),
         heading: rec.text("#"),
@@ -53,7 +54,7 @@ pub fn lists(ctx: &Ctx) -> rusqlite::Result<Lists> {
     let entries: Vec<Entry> = all
         .iter()
         .map(|s| Entry {
-            file: s.file.clone(),
+            file: s.rel.clone(),
             date: s.date.clone(),
             line: s.heading.clone(),
             messages: None,
@@ -63,6 +64,7 @@ pub fn lists(ctx: &Ctx) -> rusqlite::Result<Lists> {
         folder: ctx.place(|p| &p.sessions),
         title: "Log",
         line_head: "Session",
+        noun: "session",
         note: NOTE,
     };
     let mut found = calendar(ctx, &spec, &entries);

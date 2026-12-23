@@ -20,9 +20,10 @@ pub fn common_dir(cwd: &Path) -> Option<PathBuf> {
     (out.status.success() && !text.is_empty()).then(|| PathBuf::from(text))
 }
 
-pub fn line(session: &str, at: &str, prompt: &str) -> String {
+pub fn line(session: &str, at: &str, prompt: &str, by: &str) -> String {
     let (s, a, p) = (hook::quote(session), hook::quote(at), hook::quote(prompt));
-    format!("{{\"session_id\":{s},\"at\":{a},\"prompt\":{p}}}\n")
+    let b = hook::quote(by);
+    format!("{{\"session_id\":{s},\"at\":{a},\"prompt\":{p},\"by\":{b}}}\n")
 }
 
 pub fn store(dir: &Path, text: &str) -> std::io::Result<()> {
@@ -83,18 +84,56 @@ pub fn keep(dir: Option<&Path>, text: &str) {
     }
 }
 
-const MACHINE: [&str; 6] = [
-    "<task-notification>",
-    "<system-reminder>",
-    "<command-name>",
-    "<command-message>",
-    "<local-command-stdout>",
-    "<local-command-caveat>",
+const MACHINE_TAGS: [&str; 12] = [
+    "<task-notification",
+    "<agent-message",
+    "<cross-session-message",
+    "<teammate-message",
+    "<channel",
+    "<wake",
+    "<relay",
+    "<system-note",
+    "<command-name",
+    "<command-message",
+    "<local-command-stdout",
+    "<local-command-caveat",
 ];
+const MACHINE_OPENINGS: [&str; 8] = [
+    "# Autonomous loop",
+    "<<autonomous-loop",
+    "[SYSTEM NOTIFICATION - NOT USER INPUT]",
+    "[MESSAGE FROM NON-USER SOURCE - NOT USER INPUT]",
+    "[TALK FROM A VOICE CALL - NOT USER INPUT]",
+    "[SCHEDULED TASK - AUTOMATED FIRING OF A CONFIGURED PROMPT]",
+    "Another Claude session sent a message",
+    "A peer session sent a message",
+];
+const REMINDER: &str = "<system-reminder";
+const REMINDER_END: &str = "</system-reminder>";
+
+fn opens_tag(start: &str, tag: &str) -> bool {
+    start
+        .strip_prefix(tag)
+        .is_some_and(|rest| rest.starts_with(|c: char| c == '>' || c.is_whitespace()))
+}
+
+fn opens_machine(text: &str) -> bool {
+    let start = text.trim_start();
+    MACHINE_TAGS.iter().any(|tag| opens_tag(start, tag))
+        || MACHINE_OPENINGS.iter().any(|o| start.starts_with(o))
+}
 
 pub fn machine_made(prompt: &str) -> bool {
     let start = prompt.trim_start();
-    MACHINE.iter().any(|tag| start.starts_with(tag))
+    if !opens_tag(start, REMINDER) {
+        return opens_machine(start);
+    }
+    let inside = start.split_once('>').map_or("", |(_, rest)| rest);
+    let mut after_each_end = start.split(REMINDER_END).skip(1);
+    let nothing_follows = start
+        .rsplit_once(REMINDER_END)
+        .is_none_or(|(_, rest)| rest.trim().is_empty());
+    nothing_follows || opens_machine(inside) || after_each_end.any(opens_machine)
 }
 
 pub fn capture(cwd: &Path, raw: &str) {
@@ -118,7 +157,7 @@ pub fn capture(cwd: &Path, raw: &str) {
     if prompt.trim().is_empty() || machine_made(prompt) {
         return;
     }
-    let text = line(get("session_id").unwrap_or(""), &at, prompt);
+    let text = line(get("session_id").unwrap_or(""), &at, prompt, "hook");
     let written = dir.as_ref().is_some_and(|d| store(d, &text).is_ok());
     if !written {
         keep(dir.as_deref(), &text);

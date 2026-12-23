@@ -33,10 +33,8 @@ pub fn list(db: &Connection, args: &[String]) -> Result<Vec<String>, String> {
 }
 
 fn words_of(db: &Connection, request: &str) -> String {
-    let stamp = request
-        .strip_prefix("R-")
-        .and_then(|r| r.get(..6))
-        .unwrap_or("");
+    let day = crate::messages::day_of(request).unwrap_or_default();
+    let stamp = day.get(..6).unwrap_or("");
     let dir = format!(
         "records/requests/{}/{}/",
         stamp.get(..4).unwrap_or(""),

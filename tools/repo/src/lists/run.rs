@@ -46,7 +46,7 @@ pub fn stale(ctx: &Ctx) -> rusqlite::Result<Vec<String>> {
             found.extend(
                 lists
                     .iter()
-                    .filter(|(path, text)| !ctx.has(path) || &ctx.read(path) != text)
+                    .filter(|(path, text)| &ctx.read(path) != text)
                     .map(|(path, _)| path.clone()),
             );
             if found.len() == before {
@@ -58,7 +58,7 @@ pub fn stale(ctx: &Ctx) -> rusqlite::Result<Vec<String>> {
     Ok(found)
 }
 
-pub fn write(ctx: &Ctx, under: &str) -> rusqlite::Result<usize> {
+pub fn write(ctx: &Ctx, under: &str, left: &dyn Fn(&str) -> bool) -> rusqlite::Result<usize> {
     let all = outcomes(ctx)?;
     let io = |e: std::io::Error| rusqlite::Error::ToSqlConversionFailure(Box::new(e));
     let mut written = 0;
@@ -66,7 +66,12 @@ pub fn write(ctx: &Ctx, under: &str) -> rusqlite::Result<usize> {
         let Outcome::Made(group, lists, seen) = outcome else {
             continue;
         };
+        let mut whole = true;
         for (path, text) in lists {
+            if left(path) {
+                whole = false;
+                continue;
+            }
             if path.starts_with(under) && &ctx.read(path) != text {
                 let full = ctx.root.join(path);
                 std::fs::create_dir_all(full.parent().unwrap_or(ctx.root)).map_err(io)?;
@@ -74,13 +79,13 @@ pub fn write(ctx: &Ctx, under: &str) -> rusqlite::Result<usize> {
                 written += 1;
             }
         }
-        if under.is_empty() {
+        if under.is_empty() && whole {
             remember(ctx, group, lists, seen)?;
         }
     }
     for path in orphans(ctx, &paths(&all))
         .iter()
-        .filter(|p| p.starts_with(under))
+        .filter(|p| p.starts_with(under) && !left(p))
     {
         std::fs::remove_file(ctx.root.join(path)).map_err(io)?;
         let mut dir = ctx.root.join(path);

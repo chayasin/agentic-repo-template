@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A land's commit lines, parsed, docs/contracts/repo/land.md, version 0.1",
+  "type": "object",
+  "required": ["task", "warnings"],
+  "additionalProperties": false,
+  "properties": {
+    "task": { "$ref": "repo-common.json#/$defs/taskId" },
+    "warnings": { "type": "integer", "minimum": 0 },
+    "checkWarnings": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["rule", "count"],
+        "additionalProperties": false,
+        "properties": {
+          "rule": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9-]*$",
+            "maxLength": 40
+          },
+          "count": { "type": "integer", "minimum": 1 }
+        }
+      }
+    },
+    "lessons": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "object",
+        "required": ["id", "action"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "$ref": "repo-common.json#/$defs/lessonId" },
+          "action": { "enum": ["added", "changed", "removed"] }
+        }
+      }
+    },
+    "evidence": { "$ref": "repo-common.json#/$defs/refs" },
+    "retro": { "$ref": "repo-common.json#/$defs/taskId" },
+    "ownerApproved": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "$ref": "repo-common.json#/$defs/requestId" }
+    },
+    "renumber": {
+      "allOf": [
+        { "$ref": "repo-common.json#/$defs/paths" },
+        { "minItems": 1 }
+      ]
+    },
+    "treeMove": { "$ref": "repo-common.json#/$defs/taskId" }
+  },
+  "dependentRequired": {
+    "lessons": ["evidence", "retro"],
+    "retro": ["evidence"]
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "warnings": { "const": 0 } } },
+      "then": { "not": { "required": ["checkWarnings"] } },
+      "else": { "required": ["checkWarnings"] }
+    }
+  ]
+}

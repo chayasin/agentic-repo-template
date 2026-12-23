@@ -18,10 +18,11 @@ fn cut(repo: &Repo, folder: &str) -> &'static str {
     let p = &repo.settings.places;
     let under =
         |place: &String| folder == bare(place) || folder.starts_with(&format!("{}/", bare(place)));
-    if under(&p.tasks) || under(&p.questions) {
-        "file by ID range, as docs/design/folders.md says: letter, thousands, hundreds"
-    } else if under(&p.requests) || under(&p.sessions) {
-        "file by year and month, as docs/design/folders.md says"
+    if [&p.tasks, &p.questions, &p.requests, &p.sessions]
+        .into_iter()
+        .any(under)
+    {
+        "file by the day it opened, as docs/design/folders.md says: YYYY/MM, then DD"
     } else {
         "split it into subfolders by what a person looks for, with `repo split` or `repo move`"
     }

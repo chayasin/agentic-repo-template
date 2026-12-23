@@ -4,7 +4,7 @@
 [FTS5](https://sqlite.org/fts5.html), including the
 [trigram tokenizer](https://sqlite.org/fts5.html#the_trigram_tokenizer) and
 [external content tables](https://sqlite.org/fts5.html#external_content_tables). Used by
-[ADR-0005](../adr/0005-the-index-is-sqlite-with-fts5-built-into-bun.md). The scale run used a copy of
+[tadr-5](../adr/template/tadr-5-the-index-is-sqlite-with-fts5-built-into-bun.md). The scale run used a copy of
 the repo with generated records, by a throwaway script that is not kept.*
 
 | Fact | Source |

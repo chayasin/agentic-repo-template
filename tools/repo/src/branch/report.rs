@@ -77,7 +77,7 @@ fn last_time(ctx: &Ctx, args: &[&str]) -> Option<i64> {
 fn idle_hours(ctx: &Ctx, name: &str, id: Option<&str>, now: i64) -> i64 {
     let tip = last_time(ctx, &[name]);
     let claim = id.and_then(|id| {
-        let pattern = format!("^records: {id} claimed$");
+        let pattern = format!("^records: {id} (opened and )?claimed$");
         last_time(
             ctx,
             &[&ctx.settings.branches.main, "--grep", &pattern, "-E"],
@@ -93,9 +93,10 @@ pub fn report(ctx: &Ctx, now: i64) -> Result<Vec<Row>, String> {
         .into_iter()
         .map(|t| (t.id, t.state))
         .collect();
+    let known = super::names::Known::of(ctx);
     let mut rows = Vec::new();
     for name in git::local_branches(&ctx.root)? {
-        let branch = parse(&name, settings);
+        let branch = parse(&name, &known);
         let base = base_of(&branch, &settings.main);
         let age = if branch == Branch::Main {
             0

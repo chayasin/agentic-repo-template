@@ -34,8 +34,14 @@ impl Kinds {
                 Kind::Request,
                 under(&places.requests, "([0-9]{4}/[0-9]{2}/)?[0-9]{4}-"),
             ),
-            (Kind::Adr, under(&places.adrs, "[0-9]{4}-")),
-            (Kind::Task, under(&places.tasks, "(?:.+/)?[a-z]-[0-9]+-")),
+            (
+                Kind::Adr,
+                under(
+                    &places.adrs,
+                    "([0-9]{4}-|[0-9]{4}/[0-9]{2}/([0-9]{2}/)?adr-[0-9]+-|template/tadr-[0-9]+-)",
+                ),
+            ),
+            (Kind::Task, under(&places.tasks, "(?:.+/)?[a-z]+-[0-9]+-")),
             (
                 Kind::Session,
                 under(

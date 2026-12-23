@@ -1,7 +1,7 @@
 use super::{Problem, Repo, git};
 use std::path::Path;
 
-fn taken(message: &str) -> Vec<String> {
+pub(super) fn taken(message: &str) -> Vec<String> {
     if message.is_empty() {
         return git::status_paths(&["--no-renames", "--untracked-files=no"]);
     }
@@ -15,17 +15,19 @@ pub fn check(repo: &Repo, message: &str) -> Vec<Problem> {
         .into_iter()
         .filter(|p| repo.settings.is_owner(p))
         .collect();
-    if touched.is_empty() || git::has_line(message, "Owner-Approved: ") {
+    if touched.is_empty() {
         return Vec::new();
     }
+    let Err(why) = super::gate::approved(repo, message) else {
+        return Vec::new();
+    };
     touched
         .into_iter()
         .map(|path| Problem {
             path,
             line: 0,
             check: "S-10",
-            message: "the owner's folder changed; the commit needs an Owner-Approved: line"
-                .to_owned(),
+            message: format!("the owner's folder changed; {why}"),
         })
         .collect()
 }

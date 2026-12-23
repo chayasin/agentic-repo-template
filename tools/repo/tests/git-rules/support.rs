@@ -83,6 +83,20 @@ pub fn committed(settings: &str, files: &[(&str, &str)]) -> TempDir {
 }
 
 pub fn check(root: &Path, message: Option<&str>, head_ref: Option<&str>) -> Vec<String> {
+    lines_of(
+        root,
+        message,
+        head_ref,
+        &["  S-9  ", "  S-10  ", "  S-14  "],
+    )
+}
+
+pub fn lines_of(
+    root: &Path,
+    message: Option<&str>,
+    head_ref: Option<&str>,
+    checks: &[&str],
+) -> Vec<String> {
     let mut command = Command::new(env!("CARGO_BIN_EXE_repo"));
     command.arg("check").envs(NEUTRAL).current_dir(root);
     for name in [
@@ -105,11 +119,7 @@ pub fn check(root: &Path, message: Option<&str>, head_ref: Option<&str>) -> Vec<
     let out = command.output().expect("run");
     let text = String::from_utf8_lossy(&out.stdout).into_owned();
     text.lines()
-        .filter(|l| {
-            ["  S-9  ", "  S-10  ", "  S-14  "]
-                .iter()
-                .any(|c| l.contains(c))
-        })
+        .filter(|l| checks.iter().any(|c| l.contains(c)))
         .map(str::to_owned)
         .collect()
 }

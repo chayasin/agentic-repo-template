@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ADR file header, docs/contracts/repo/adr.md, version 0.3",
+  "type": "object",
+  "required": ["id", "status", "date", "topic", "summary"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "$ref": "repo-common.json#/$defs/adrId" },
+    "status": { "enum": ["proposed", "accepted", "rejected", "superseded"] },
+    "date": { "$ref": "repo-common.json#/$defs/date" },
+    "topic": { "$ref": "repo-common.json#/$defs/name" },
+    "summary": { "$ref": "repo-common.json#/$defs/description" },
+    "status_note": { "anyOf": [{ "const": "" }, { "$ref": "repo-common.json#/$defs/line" }] },
+    "amends": { "type": "array", "uniqueItems": true, "items": { "$ref": "repo-common.json#/$defs/adrId" } },
+    "superseded_by": { "$ref": "repo-common.json#/$defs/adrId" },
+    "area": { "$ref": "repo-common.json#/$defs/name" }
+  },
+  "if": { "properties": { "status": { "const": "superseded" } } },
+  "then": { "required": ["superseded_by"] },
+  "else": { "not": { "required": ["superseded_by"] } }
+}

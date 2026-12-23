@@ -4,23 +4,11 @@
 
 ## 10. Context by role
 
-Read AGENTS.md, role list below, task. Not all `docs/`.
+Read AGENTS.md, your role's file in [docs/roles/](../roles/README.md), the task. Not all `docs/`.
 
-| Role | Reads first | Reads when it applies | Model |
-|---|---|---|---|
-| **Code**: building module | [Workflow §6](../workflow/agents.md) (the brief's lines), [Code structure](../design/code-structure.md), [§2 to §7](code.md), [§9](simple-code.md), contract crossed | [Workflow §4](../workflow/checks-and-done.md) if contract changes | sonnet |
-| **Code review** | [Workflow §6](../workflow/agents.md), [§9](../workflow/code-review.md), [§2 to §7](code.md), [§9](simple-code.md), task, diff | Contract, part page diff touches; [principles](../principles.md) if hard rule touched | opus. Writes only its verdict: `just review <ID> approve\|changes "<notes>"` |
-| **Coordinator**: lands, records, starts and stops agents | [Workflow §6](../workflow/agents.md), [§10](../workflow/branches.md), [§2](../workflow/from-message-to-task.md) | [ADR-0010](../adr/0010-the-reviewer-gives-the-verdict-and-never-lands-the.md) | the session's |
-| **Contracts** | `docs/contracts/`, [workflow §4](../workflow/checks-and-done.md) | Code part each side | opus |
-| **Docs**: write or change doc | [Docs](docs.md), [headers](headers.md), [workflow §7](../workflow/changing-docs-and-tree.md) | [Workflow §8](../workflow/changing-docs-and-tree.md) if files move | sonnet |
-| **Research** | [Docs: writing](docs.md), [reference map](../reference/README.md) | Its question in [questions](../../records/questions/README.md) | sonnet; opus for decision |
-| **Security** | [Principles](../principles.md) | Parts touching network, user data | opus |
-| **Extraction**: copy, count, list | Role list, task; more only when it applies | — | haiku |
-| {{More roles, e.g. UI: the design docs it reads}} | | | |
-
-Dead builder: `just branches` flags claim idle over `staleHours`; `just abandon <ID>` frees task, keeps branch.
-
-Models: build, write sonnet; judge (review, audit, contract, decision) opus; mechanical haiku.
+*2026-12-19, design-79: the roles moved to [docs/roles/](../roles/README.md), one file each, the one home of
+model, tools, reading list and brief lines. 2026-12-19, design-84: `just context` reads the role files; the
+table of roles, their models and reading lists is generated into [docs/roles/](../roles/README.md#the-roles).*
 
 ## A task's prompt
 
@@ -33,17 +21,17 @@ Four parts, in order:
 
 Never copy role list into prompt.
 
-**Start with `just context <ID> <role>`**: task, its messages, related files, role list, limits, one call.
+**Start with `just context <ID> <role>`**: task, its messages, related files, role list, the task's area (its file, docs, folder `AGENTS.md`, ADRs in force), limits, one call (2026-12-19, design-89: the area).
 
 ## Where it lives
 
-- **This table = one home.** Claude Code, Cursor, Codex read it via AGENTS.md.
-- **Claude Code agents**: `.claude/agents/<role>.md`: name, when-to-use line, model, tools, "read your list in conventions §10". No procedure. Created on role's first use.
+- **Role file = one home**: [docs/roles/](../roles/README.md). Claude Code, Cursor, Codex reach it via AGENTS.md.
+- **Claude Code agents**: `.claude/agents/<role>.md`: name, when-to-use line, model, tools, "read docs/roles/<role>.md". No procedure. Generated from the role file by `just lists`, but not for a role on `model: inherit` (the session itself).
 
 ## What is fixed, and what is a setting
 
 | | What | Change |
 |---|---|---|
-| Fixed | Read AGENTS.md, role list, task only; one home for lists; four prompt parts | Owner only, dated clause here |
-| Settings | Roles, lists, models: table above | Edit row in same change adding doc it names |
-| Growth | New role: row here, `.claude/agents/` file on first use | Reviewed change |
+| Fixed | Read AGENTS.md, role file, task only; one home for lists; four prompt parts | Owner only, dated clause here |
+| Settings | Roles, lists, models: [docs/roles/](../roles/README.md) | Role file, by its tier, in same change adding doc it names |
+| Growth | New role: file in `docs/roles/` | Reviewed change |

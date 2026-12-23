@@ -1,5 +1,8 @@
-use super::load::{Doc, Files};
+use super::cases;
+use super::live::Live;
+use super::load::{CASES, Cases, Doc, EXAMPLE, Files};
 use jsonschema::{Registry, Validator};
+use serde_json::Value;
 use std::path::Path;
 
 const BASE: &str = "https://contracts.invalid/";
@@ -16,25 +19,7 @@ pub fn stem(doc: &Doc) -> &str {
     file.strip_suffix(".json").unwrap_or(file)
 }
 
-pub struct Pairing {
-    pub schema: usize,
-    pub invalid: bool,
-}
-
-pub fn pair(files: &Files, fixture: &Doc) -> Option<Pairing> {
-    let name = stem(fixture);
-    let (schema, rest) = files
-        .schemas
-        .iter()
-        .enumerate()
-        .filter_map(|(i, s)| Some((i, name.strip_prefix(stem(s))?)))
-        .filter(|(_, rest)| rest.is_empty() || rest.starts_with('.'))
-        .max_by_key(|(i, _)| stem(&files.schemas[*i]).len())?;
-    let invalid = rest == ".invalid" || rest.starts_with(".invalid.");
-    Some(Pairing { schema, invalid })
-}
-
-fn registry(files: &Files) -> Result<Registry<'static>, String> {
+pub(super) fn registry(files: &Files) -> Result<Registry<'static>, String> {
     files
         .schemas
         .iter()
@@ -45,7 +30,7 @@ fn registry(files: &Files) -> Result<Registry<'static>, String> {
         .map_err(|e| format!("schemas: {e}"))
 }
 
-fn build<'a>(registry: &'a Registry<'a>, doc: &Doc) -> Result<Validator, String> {
+pub(super) fn build<'a>(registry: &'a Registry<'a>, doc: &Doc) -> Result<Validator, String> {
     jsonschema::options()
         .with_registry(registry)
         .with_base_uri(uri(doc))
@@ -53,31 +38,83 @@ fn build<'a>(registry: &'a Registry<'a>, doc: &Doc) -> Result<Validator, String>
         .map_err(|e| format!("{}: not a valid schema: {e}", doc.name))
 }
 
-fn judge(files: &Files, validators: &[Option<Validator>], fixture: &Doc) -> Vec<String> {
-    let Some(pairing) = pair(files, fixture) else {
-        return vec![format!("{}: no schema to check it against", fixture.name)];
+fn judge(files: &Files, validators: &[Option<Validator>], example: &Doc) -> Vec<String> {
+    let Some(i) = files.schema_of(&example.rel, EXAMPLE) else {
+        return vec![format!(
+            "{}: no schema beside it of the same name",
+            example.name
+        )];
     };
-    let Some(validator) = &validators[pairing.schema] else {
+    match &validators[i] {
+        Some(validator) => errors(validator, &files.schemas[i].rel, example),
+        None => Vec::new(),
+    }
+}
+
+fn verdict(validator: &Validator, schema: &str, accepted: bool, doc: &Value) -> Option<String> {
+    let found: Vec<String> = validator.iter_errors(doc).map(|e| e.to_string()).collect();
+    match (accepted, found.is_empty()) {
+        (false, true) => Some(format!("{schema} accepts it")),
+        (true, false) => Some(format!("{schema} refuses it: {}", found.join("; "))),
+        _ => None,
+    }
+}
+
+fn judge_cases(files: &Files, validators: &[Option<Validator>], file: &Cases) -> Vec<String> {
+    let Some(example) = files.example_of(file) else {
+        return vec![format!(
+            "{}: no example beside it to apply its rows to",
+            file.name
+        )];
+    };
+    let Some((validator, schema)) = files
+        .schema_of(&file.rel, CASES)
+        .and_then(|i| Some((validators[i].as_ref()?, &files.schemas[i].rel)))
+    else {
         return Vec::new();
     };
-    let schema = &files.schemas[pairing.schema].rel;
-    if pairing.invalid {
-        return if validator.is_valid(&fixture.value) {
-            vec![format!(
-                "{}: marked invalid but {schema} accepts it",
-                fixture.name
-            )]
-        } else {
-            Vec::new()
-        };
-    }
-    validator
-        .iter_errors(&fixture.value)
-        .map(|e| format!("{}: {schema}: {e} at {}", fixture.name, e.instance_path()))
+    let found = match cases::parse(&file.text) {
+        Ok(found) => found,
+        Err(e) => return vec![format!("{}: {e}", file.name)],
+    };
+    found
+        .iter()
+        .filter_map(|case| {
+            let problem = match cases::apply(&example.value, case) {
+                Ok(doc) => verdict(validator, schema, case.accepted, &doc)?,
+                Err(e) => e,
+            };
+            Some(format!(
+                "{}: case {} (line {}): {problem}",
+                file.name, case.name, case.line
+            ))
+        })
         .collect()
 }
 
-pub fn check(files: &Files) -> Vec<String> {
+fn errors(validator: &Validator, schema: &str, doc: &Doc) -> Vec<String> {
+    validator
+        .iter_errors(&doc.value)
+        .map(|e| {
+            let at = e.instance_path().to_string();
+            let at = if at.is_empty() {
+                "(root)".to_owned()
+            } else {
+                at
+            };
+            format!("{}: {schema}: {e} at {at}", doc.name)
+        })
+        .collect()
+}
+
+fn judge_live(files: &Files, validators: &[Option<Validator>], live: &Live) -> Vec<String> {
+    let Some(validator) = &validators[live.schema] else {
+        return Vec::new();
+    };
+    errors(validator, &files.schemas[live.schema].rel, &live.doc)
+}
+
+pub fn check(files: &Files, live: &[Live]) -> Vec<String> {
     let registry = match registry(files) {
         Ok(r) => r,
         Err(e) => return vec![e],
@@ -93,8 +130,14 @@ pub fn check(files: &Files) -> Vec<String> {
             }
         }
     }
-    for fixture in &files.fixtures {
-        problems.extend(judge(files, &validators, fixture));
+    for example in &files.examples {
+        problems.extend(judge(files, &validators, example));
+    }
+    for file in &files.cases {
+        problems.extend(judge_cases(files, &validators, file));
+    }
+    for item in live {
+        problems.extend(judge_live(files, &validators, item));
     }
     problems
 }

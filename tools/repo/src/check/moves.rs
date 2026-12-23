@@ -2,6 +2,7 @@ use super::Problem;
 use super::git::{self, Change};
 use super::header;
 use super::kinds::{Kind, Kinds};
+use super::retold;
 use crate::settings::Places;
 use regex::Regex;
 use serde::Deserialize;
@@ -69,8 +70,14 @@ fn with_status(changes: &[Change], status: &str) -> Vec<String> {
 static NUMBERED: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(\d{4}-\d{2}-\d{2}-)\d+-").expect("pattern"));
 
-fn basename(path: &str) -> String {
+static ADR_NAME: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^(?:adr-|0*)([1-9]\d*)-").expect("pattern"));
+
+fn basename(path: &str, kind: Kind) -> String {
     let name = path.rsplit('/').next().unwrap_or(path);
+    if kind == Kind::Adr {
+        return ADR_NAME.replace(name, "adr-$1-").into_owned();
+    }
     NUMBERED.replace(name, "$1").into_owned()
 }
 
@@ -94,6 +101,25 @@ struct Gone<'a> {
     kind: Kind,
 }
 
+fn header_id(text: &str, key: &str) -> Option<String> {
+    let found = Regex::new(&format!(r#"(?m)^{key}: "?([^"\n]+)"?\s*$"#)).ok()?;
+    let head = header::split(text).0;
+    Some(found.captures(head)?[1].to_owned())
+}
+
+fn word_renamed(base: &str, from: &str, added: &[String], kinds: &Kinds) -> bool {
+    let old = git::show(base, from)
+        .or_else(|| git::show("HEAD", from))
+        .and_then(|text| header_id(&text, "id"));
+    let Some(old) = old else {
+        return false;
+    };
+    added
+        .iter()
+        .filter(|a| kinds.of(a) == Some(Kind::Task))
+        .any(|a| header_id(&read(a), "alias").is_some_and(|alias| alias == old))
+}
+
 fn verdict(current: &Kinds, gone: &Gone) -> Option<String> {
     let Gone {
         base,
@@ -104,9 +130,13 @@ fn verdict(current: &Kinds, gone: &Gone) -> Option<String> {
     } = *gone;
     let to = added
         .iter()
-        .find(|a| current.of(a) == Some(kind) && basename(a) == basename(from));
+        .find(|a| current.of(a) == Some(kind) && basename(a, kind) == basename(from, kind));
     match to {
         None if trailer && kind == Kind::Request && absorbed(base, from, added, current) => None,
+        None if trailer && kind == Kind::Task && word_renamed(base, from, added, current) => None,
+        None if kind == Kind::Adr && retold::to_template(base, from, added) => {
+            (git::in_head(from) && !trailer).then(|| kind.gone().to_owned())
+        }
         None => Some(kind.gone().to_owned()),
         Some(to) => move_problem(
             current,

@@ -11,10 +11,12 @@ pub struct Entry {
     pub title: String,
 }
 
-pub fn letters(all: &[Task]) -> String {
+pub fn folders(all: &[Task]) -> String {
     let mut counts: BTreeMap<&str, usize> = BTreeMap::new();
-    for t in all.iter().filter(|t| t.file.contains('/')) {
-        *counts.entry(t.letter.as_str()).or_default() += 1;
+    for t in all {
+        if let Some((top, _)) = t.file.split_once('/') {
+            *counts.entry(top).or_default() += 1;
+        }
     }
     counts
         .iter()

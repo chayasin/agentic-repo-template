@@ -1,6 +1,14 @@
 use serde::Deserialize;
 use std::path::Path;
 
+mod adrs;
+mod places;
+mod years;
+
+pub use adrs::Adrs;
+pub use places::Places;
+pub use years::Years;
+
 pub const SETTINGS_PATH: &str = "docs/conventions/settings.yaml";
 
 #[derive(Deserialize)]
@@ -21,25 +29,13 @@ pub struct Folders {
 }
 
 #[derive(Deserialize)]
-pub struct Places {
-    pub requests: String,
-    pub adrs: String,
-    pub questions: String,
-    pub tasks: String,
-    pub requirements: String,
-    pub sessions: String,
-    pub reference: String,
-    pub status: String,
-}
-
-#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Branches {
     pub main: String,
+    #[serde(default)]
     pub work_types: Vec<String>,
     pub max_age_days: i64,
     pub stale_hours: i64,
-    pub max_diff_lines: usize,
     #[serde(default = "default_land_wait_minutes")]
     pub land_wait_minutes: u64,
     pub worktrees: String,
@@ -51,7 +47,7 @@ pub struct Milestone {
     pub prefix: String,
     pub title: String,
     pub list: String,
-    pub groups: Option<Vec<String>>,
+    pub due: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -60,9 +56,28 @@ pub struct TaskSettings {
     pub max_builders: usize,
     pub states: Vec<String>,
     pub milestones: Vec<Milestone>,
+    #[serde(default = "starting_kinds")]
+    pub kinds: Vec<String>,
+    #[serde(default = "default_kind", rename = "defaultKind")]
+    pub default_kind: String,
+    #[serde(default, rename = "sectionsFrom")]
+    pub sections_from: Option<String>,
 }
 
 const MIN_SLUG: usize = 10;
+
+const STARTING_KINDS: [&str; 13] = [
+    "feat", "fix", "refactor", "perf", "test", "docs", "chore", "ci", "research", "poc", "design",
+    "ops", "goal",
+];
+
+fn starting_kinds() -> Vec<String> {
+    STARTING_KINDS.map(String::from).to_vec()
+}
+
+fn default_kind() -> String {
+    "feat".to_owned()
+}
 
 fn default_land_wait_minutes() -> u64 {
     60
@@ -75,14 +90,18 @@ fn default_max_slug() -> usize {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Filing {
-    pub thousands: u64,
-    pub hundreds: u64,
     pub max_entries: usize,
     pub page_lines: usize,
     #[serde(default = "default_max_slug")]
     pub max_slug: usize,
+}
+
+#[derive(Deserialize, Default)]
+pub struct IdSettings {
     #[serde(default)]
-    pub flat: bool,
+    pub reserved: Vec<String>,
+    #[serde(default)]
+    pub aliases: std::collections::BTreeMap<String, String>,
 }
 
 #[derive(Deserialize)]
@@ -108,18 +127,33 @@ pub struct Settings {
     pub branches: Branches,
     pub tasks: TaskSettings,
     pub filing: Filing,
+    pub flow: Option<crate::branch::flow::Flow>,
     #[serde(default)]
     pub requests: Requests,
+    #[serde(default)]
+    pub ids: IdSettings,
+    #[serde(default)]
+    pub adrs: Adrs,
+    #[serde(default, rename = "checkProfiles")]
+    pub check_profiles: crate::check::profiles::CheckProfiles,
     #[serde(flatten)]
     pub structure: crate::check::Structure,
+    #[serde(flatten)]
+    pub years: Years,
 }
 
 impl Settings {
     pub fn read(root: &Path) -> Result<Self, String> {
         let text = std::fs::read_to_string(root.join(SETTINGS_PATH))
             .map_err(|e| format!("{SETTINGS_PATH}: {e}"))?;
+        let settings = Self::parse(&text)?;
+        crate::filing::learn(crate::ids::file_words(&settings, root));
+        Ok(settings)
+    }
+
+    pub fn parse(text: &str) -> Result<Self, String> {
         let settings: Self =
-            serde_yaml_ng::from_str(&text).map_err(|e| format!("{SETTINGS_PATH}: {e}"))?;
+            serde_yaml_ng::from_str(text).map_err(|e| format!("{SETTINGS_PATH}: {e}"))?;
         if settings.filing.max_slug < MIN_SLUG {
             return Err(format!(
                 "{SETTINGS_PATH}: filing.maxSlug is {}, under the least of {MIN_SLUG}",

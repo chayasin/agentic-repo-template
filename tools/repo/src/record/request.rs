@@ -1,6 +1,7 @@
 use super::header::{self, Fields};
 use super::{fallback, flush, inbox, notice, session, stdin, text};
 use crate::branch::Ctx;
+use crate::filing;
 use crate::lists::bare;
 use crate::messages;
 use regex::Regex;
@@ -18,18 +19,19 @@ pub struct Target {
 }
 
 impl Target {
-    pub fn push(&mut self, id: &str, time: &str, words: &str) {
+    pub fn push(&mut self, id: &str, line: &super::flush::Line) {
+        let (time, by, words) = (&line.at[11..16], line.by, &line.prompt);
         if self.count > 0 {
             self.text.push('\n');
         }
-        self.text.push_str(&messages::section(id, time, words));
+        self.text.push_str(&messages::section(id, time, by, words));
         self.count += 1;
         self.dirty = true;
     }
 }
 
 pub fn id_of(date: &str, k: u64) -> String {
-    format!("R-{}-{k}", date.replace('-', ""))
+    format!("msg-{}-{k}", date.replace('-', ""))
 }
 
 fn name_for(ctx: &Ctx, date: &str) -> Result<String, String> {
@@ -91,10 +93,16 @@ pub fn place(
     folder: &str,
     date: &str,
 ) -> Result<(String, String), String> {
-    let dir = format!("{folder}/{}/{}", &date[..4], &date[5..7]);
-    load_day(ctx, files, &dir, date)?;
+    let dir = filing::dated_dir(&ctx.root, &ctx.settings.filing, folder, date);
+    let month = format!("{folder}/{}/{}", &date[..4], &date[5..7]);
+    for each in [&month, &dir] {
+        load_day(ctx, files, each, date)?;
+    }
     let name = name_for(ctx, date)?;
-    let path = format!("{dir}/{name}");
+    let path = files
+        .keys()
+        .find(|p| filing::base(p) == name)
+        .map_or_else(|| format!("{dir}/{name}"), Clone::clone);
     files
         .entry(path.clone())
         .or_insert_with(|| fresh(&name, date));
@@ -121,20 +129,24 @@ pub fn write_all(ctx: &Ctx, files: &BTreeMap<String, Target>) -> Result<(), Stri
 }
 
 pub fn locate(ctx: &Ctx, id: &str) -> Result<(String, String), String> {
-    let wrong = || format!("no owner's message {id}; give its ID, such as R-20261130-4");
-    let digits = id.strip_prefix("R-").and_then(|r| r.split('-').next());
-    let stamp = digits.filter(|d| d.len() == 8).ok_or_else(wrong)?;
+    let wrong = || format!("no owner's message {id}; give its ID, such as msg-20261130-4");
+    let want = messages::split(id).ok_or_else(wrong)?;
+    let stamp = want.0;
     let dir = format!(
         "{}/{}/{}",
         bare(&ctx.settings.places.requests),
         &stamp[..4],
         &stamp[4..6]
     );
-    let files = text::names(&ctx.root.join(&dir), &FILE).map_err(|_| wrong())?;
-    for file in files {
+    for file in filing::files_where(&ctx.root, &dir, &FILE) {
         let body = text::read(&ctx.root, &format!("{dir}/{file}"))?;
-        if let Some(h) = messages::headings(&body).into_iter().find(|h| h.id == id) {
-            return Ok((format!("{dir}/{file}"), format!("{} · {}", h.id, h.time)));
+        if let Some(h) = messages::headings(&body)
+            .into_iter()
+            .find(|h| messages::split(&h.id) == Some(want))
+        {
+            let written = body.lines().nth(h.line).unwrap_or_default();
+            let heading = written.trim_start_matches("## ").to_owned();
+            return Ok((format!("{dir}/{file}"), heading));
         }
     }
     Err(wrong())
@@ -158,7 +170,7 @@ pub fn command(args: &[&str], here: &Path) -> Result<String, String> {
     if let Some(ctx) = ctx.filter(|_| !args.contains(&"--again")) {
         super::repeat::refuse(&ctx, &dir, &words)?;
     }
-    let line = inbox::line("request", &text::now_utc(), &words);
+    let line = inbox::line("request", &text::now_utc(), &words, "hand");
     inbox::store(&dir, &line).map_err(|e| format!("inbox: {e}"))?;
     match flush::run(here)? {
         Some(done) => Ok(format!("wrote {}", done.last_path)),
@@ -172,6 +184,6 @@ mod tests {
 
     #[test]
     fn ids_are_the_day_and_a_counter() {
-        assert_eq!(id_of("2026-11-30", 4), "R-20261130-4");
+        assert_eq!(id_of("2026-11-30", 4), "msg-20261130-4");
     }
 }

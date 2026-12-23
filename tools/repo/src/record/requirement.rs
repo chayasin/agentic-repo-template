@@ -6,17 +6,14 @@ mod undo;
 use super::header::{self, Fields};
 use super::{Written, request, text};
 use crate::branch::Ctx;
+use crate::filing;
 use crate::ledger::Event;
-use regex::Regex;
-use std::sync::LazyLock;
 
 pub use file::{find, folder};
 
 pub fn map_path(place: &str) -> Option<String> {
     map::parent_readme(place)
 }
-
-static AREA: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[a-z0-9][a-z0-9-]*$").expect("re"));
 
 pub struct Said<'a> {
     pub request: &'a str,
@@ -43,19 +40,21 @@ fn cited(ctx: &Ctx, said: &Said) -> Result<(), String> {
 
 pub fn want(ctx: &Ctx, area: &str, said: &Said) -> Result<Written, String> {
     cited(ctx, said)?;
-    if !AREA.is_match(area) {
-        return Err(format!("the area {area} is not lowercase kebab-case"));
+    if let Some(why) = crate::ledger::area_problem(area) {
+        return Err(why);
     }
     let slug = text::slug_of(said.words, ctx.settings.filing.max_slug)?;
     let number = file::next_number(ctx);
-    let id = format!("RQ-{number}");
+    let id = format!("req-{number}");
     let fields: Fields = vec![
         ("id".into(), header::text(&id)),
         ("title".into(), header::text(said.words.trim())),
         ("state".into(), header::text("wanted")),
         ("area".into(), header::text(area)),
     ];
-    let path = format!("{}/{area}/rq-{number}-{slug}.md", folder(ctx));
+    let name = format!("{id}-{slug}.md");
+    let place = (said.date, name.as_str());
+    let path = filing::path_for(&ctx.root, &ctx.settings.filing, &folder(ctx), place);
     let mut found = file::Found {
         path: path.clone(),
         fields,

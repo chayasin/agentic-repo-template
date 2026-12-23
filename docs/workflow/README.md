@@ -1,7 +1,8 @@
 # Workflow — how work moves from an idea to `main`
 
 *Status: accepted, 2026-11-30, carried from the template; 2026-11-30, §10 branches and releases added
-by ADR-0006, accepted; 2026-11-30, §4 an API's contract is its OpenAPI file.*
+by tadr-6, accepted by the owner; 2026-11-30, §4 an API's contract is its OpenAPI file, from Q-3,
+approved by the owner in R-20261130-16.*
 
 ## The whole path
 
@@ -31,3 +32,7 @@ flowchart LR
 | [changing-docs-and-tree.md](changing-docs-and-tree.md) | 7. When a doc changes · 8. When the tree changes |
 | [code-review.md](code-review.md) | 9. Code review: a review agent, what it checks, in order; a finding |
 | [branches.md](branches.md) | 10. Branches, releases by tag, hotfixes, and what deploys to dev, uat and prod |
+| [flow-profiles.md](flow-profiles.md) | 11. Flow profiles: one setting, `flow.profile`, trades speed against checking; what helps both first |
+| [poc.md](poc.md) | 12. A proof of concept: shape, attempt, judge, land, close; the time box, the fence, after the verdict |
+| [retro.md](retro.md) | 13. A retro: when it is due, gather, themes, at most three proposals filed by tier, close; lessons |
+| [kinds/](kinds/README.md) | Task kinds, one file each: a kind's steps, each a role and a gate |

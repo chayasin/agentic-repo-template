@@ -20,10 +20,6 @@ impl Rec {
             .unwrap_or(&self.path)
     }
 
-    pub fn folder(&self) -> &str {
-        self.path.rsplit_once('/').map_or("", |(f, _)| f)
-    }
-
     pub fn text(&self, key: &str) -> String {
         self.one.get(key).cloned().unwrap_or_default()
     }
@@ -96,12 +92,6 @@ pub fn load(db: &Connection, kind: &str) -> rusqlite::Result<Vec<Rec>> {
         }
     }
     Ok(found)
-}
-
-pub fn of_kind(db: &Connection, kind: &str, folder: &str) -> rusqlite::Result<Vec<Rec>> {
-    let mut all = load(db, kind)?;
-    all.retain(|r| r.folder() == folder);
-    Ok(all)
 }
 
 pub fn within(db: &Connection, kind: &str, folder: &str) -> Result<Vec<Rec>, rusqlite::Error> {

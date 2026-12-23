@@ -4,12 +4,6 @@ use crate::ledger::{self, Event};
 use crate::lists::bare;
 use crate::record::header::{self, Fields};
 use crate::record::text;
-use regex::Regex;
-use std::sync::LazyLock;
-
-static FILE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^rq-\d+-[a-z0-9-]+\.md$").expect("re"));
-
 pub struct Found {
     pub path: String,
     pub fields: Fields,
@@ -56,7 +50,7 @@ pub fn folder(ctx: &Ctx) -> String {
 }
 
 pub fn files(ctx: &Ctx) -> Vec<String> {
-    filing::files_under(&ctx.root, &folder(ctx), &FILE)
+    filing::files_under(&ctx.root, &folder(ctx))
 }
 
 pub fn next_number(ctx: &Ctx) -> u64 {
@@ -78,7 +72,11 @@ fn parse(path: &str, source: &str) -> Result<Found, String> {
 }
 
 pub fn find(ctx: &Ctx, id: &str) -> Result<Found, String> {
-    let number = id.strip_prefix("RQ-").and_then(|n| n.parse::<u64>().ok());
+    let ids = crate::ids::Ids::new(&ctx.settings, &ctx.root);
+    let number = ids
+        .parse(id)
+        .filter(|p| p.family == crate::ids::Family::Req)
+        .map(|p| p.n);
     let file = files(ctx)
         .into_iter()
         .find(|f| number.is_some() && ledger::number_of(f) == number);

@@ -124,6 +124,41 @@ fn listed(db: &Connection, filter: &Filter) -> rusqlite::Result<Vec<Hit>> {
     rows.collect()
 }
 
+pub fn find_any(db: &Connection, forms: &[String], filter: &Filter) -> rusqlite::Result<Vec<Hit>> {
+    let quoted: Vec<String> = forms.iter().map(|f| format!("\"{f}\"")).collect();
+    run(db, &quoted.join(" "), filter, " OR ")
+}
+
+pub fn first(
+    db: &Connection,
+    path: &str,
+    filter: &Filter,
+    mut hits: Vec<Hit>,
+) -> rusqlite::Result<Vec<Hit>> {
+    let own = match hits.iter().position(|h| h.path == path) {
+        Some(at) => Some(hits.remove(at)),
+        None => named(db, path, filter)?,
+    };
+    if let Some(own) = own {
+        hits.insert(0, own);
+        hits.truncate(LIMIT);
+    }
+    Ok(hits)
+}
+
+fn named(db: &Connection, path: &str, filter: &Filter) -> rusqlite::Result<Option<Hit>> {
+    let under = filter.under.as_deref().unwrap_or("");
+    if !path.starts_with(under) {
+        return Ok(None);
+    }
+    let only = Filter {
+        kind: filter.kind.clone(),
+        status: filter.status.clone(),
+        under: Some(path.to_owned()),
+    };
+    Ok(listed(db, &only)?.into_iter().next())
+}
+
 pub fn find(db: &Connection, words: &str, filter: &Filter) -> rusqlite::Result<Vec<Hit>> {
     if words.trim().is_empty() {
         return listed(db, filter);

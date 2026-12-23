@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A lesson tag, parsed with its line, docs/contracts/repo/lesson.md, version 0.1",
+  "type": "object",
+  "required": ["id", "text", "why", "lookAgain"],
+  "additionalProperties": false,
+  "properties": {
+    "id": { "$ref": "repo-common.json#/$defs/lessonId" },
+    "text": {
+      "type": "string",
+      "pattern": "^[^\\s][^\\n]*[^\\s]$",
+      "not": { "pattern": "\\(lesson-[0-9]" },
+      "maxLength": 300
+    },
+    "why": { "$ref": "repo-common.json#/$defs/refs" },
+    "lookAgain": { "$ref": "repo-common.json#/$defs/date" }
+  }
+}

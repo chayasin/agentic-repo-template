@@ -52,7 +52,7 @@ fn a_manual_request_is_captured_and_flushed_into_the_days_file_word_for_word() {
         format!("records/requests/{year}/{month}/{date}-0-day.md")
     );
     let file = fs::read_to_string(root.join(&path)).expect("read");
-    let id = format!("R-{}-1", date.replace('-', ""));
+    let id = format!("msg-{}-1", date.replace('-', ""));
     assert!(file.starts_with(&format!(
         "---\ndate: \"{date}\"\norder: 0\nmessages: 1\n---\n## {id} · "
     )));
@@ -96,13 +96,14 @@ fn a_hook_only_appends_to_the_inbox_and_a_flush_files_it_under_the_sessions_coun
         &name[..10]
     )));
     assert!(
-        body.contains(&format!("## R-{stamp}-1 · "))
-            && body.contains(&format!("## R-{stamp}-2 · "))
+        body.contains(&format!("## msg-{stamp}-1 · "))
+            && body.contains(&format!("## msg-{stamp}-2 · "))
     );
     assert!(body.ends_with("\n\n```\ntwo\n```\n"), "{body}");
+    assert_eq!(body.matches(" · hook\n").count(), 2, "{body}");
     assert_eq!(
         subject(root),
-        format!("records: R-{stamp}-1 to R-{stamp}-2")
+        format!("records: msg-{stamp}-1 to msg-{stamp}-2")
     );
     assert_eq!(inbox(root), "");
 }
@@ -121,8 +122,8 @@ fn a_fake_heading_in_the_words_cannot_shift_the_counter_and_the_words_stay_byte_
     assert!(body.contains(&format!("\n````\n{words}````\n")), "{body}");
     assert!(body.contains("messages: 2\n"), "{body}");
     let stamp = file.rsplit('/').next().expect("n")[..10].replace('-', "");
-    assert!(body.contains(&format!("## R-{stamp}-2 · ")), "{body}");
-    assert!(!body.contains(&format!("R-{stamp}-3")), "{body}");
+    assert!(body.contains(&format!("## msg-{stamp}-2 · ")), "{body}");
+    assert!(!body.contains(&format!("msg-{stamp}-3")), "{body}");
 }
 
 fn serde_json_like(text: &str) -> String {
@@ -245,7 +246,7 @@ fn a_flush_commits_only_the_request_paths_even_with_other_changes_on_main() {
     fs::write(root.join("docs/status.md"), "# Status\n\nEdited.\n").expect("edit");
     capture(root, r#"{"prompt":"kept"}"#);
     flush(root);
-    assert!(subject(root).starts_with("records: R-"));
+    assert!(subject(root).starts_with("records: msg-"));
     assert_eq!(git(root, &["status", "--porcelain"]), "M docs/status.md");
 }
 
@@ -297,7 +298,7 @@ fn raw_hook_json_without_a_time_is_filed_by_a_flush_and_the_fallback_file_goes()
     let file = day_files(root).pop().expect("file");
     assert!(file.contains("2023-11-14"), "{file}");
     let body = fs::read_to_string(root.join(file)).expect("read");
-    assert!(body.contains("· 22:13"), "{body}");
+    assert!(body.contains("· 22:13 · hook\n"), "{body}");
     assert!(body.ends_with("\n\n```\nraw one\n```\n"), "{body}");
     assert!(!root.join(".git/repo-inbox.fallback.jsonl").exists());
 }
@@ -323,7 +324,7 @@ fn a_hook_from_a_work_branch_goes_to_the_shared_inbox_and_files_in_the_main_chec
     assert!(inbox(root).contains("from a branch"));
     flush(&work);
     assert!(
-        subject(root).starts_with("records: R-"),
+        subject(root).starts_with("records: msg-"),
         "{}",
         subject(root)
     );

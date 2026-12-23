@@ -6,7 +6,7 @@ script that is not kept. Documented: [full-text search](https://docs.turso.tech/
 [code indexing guide](https://docs.turso.tech/guides/code-indexing),
 [CLI options](https://docs.turso.tech/sql-reference/cli/command-line-options),
 [MCP server](https://turso.tech/blog/introducing-the-turso-database-mcp-server) (2025-08-27). Used by
-[ADR-0004](../adr/0004-records-are-files-and-turso-indexes-them.md). Measured in the project the
+[tadr-4](../adr/template/tadr-4-records-are-files-and-turso-indexes-them.md). Measured in the project the
 template comes from.*
 
 | Fact | Source |

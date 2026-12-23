@@ -45,7 +45,11 @@ fn own_index(cwd: &Path) -> Option<std::ffi::OsString> {
 }
 
 pub fn staged_names(cwd: &Path) -> Result<String, String> {
-    let mut cmd = command(cwd, &["diff", "--cached", "--name-only", "--no-renames"]);
+    staged(cwd, &["diff", "--cached", "--name-only", "--no-renames"])
+}
+
+pub fn staged(cwd: &Path, args: &[&str]) -> Result<String, String> {
+    let mut cmd = command(cwd, args);
     if let Some(index) = own_index(cwd) {
         cmd.env("GIT_INDEX_FILE", index);
     }
@@ -54,6 +58,13 @@ pub fn staged_names(cwd: &Path) -> Result<String, String> {
         return Ok(String::from_utf8_lossy(&out.stdout).trim().to_owned());
     }
     Err(String::from_utf8_lossy(&out.stderr).trim().to_owned())
+}
+
+pub fn untrimmed(cwd: &Path, args: &[&str]) -> Option<String> {
+    let out = command(cwd, args).output().ok()?;
+    out.status
+        .success()
+        .then(|| String::from_utf8_lossy(&out.stdout).into_owned())
 }
 
 pub fn ok(cwd: &Path, args: &[&str]) -> bool {

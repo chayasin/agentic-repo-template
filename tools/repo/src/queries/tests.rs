@@ -22,7 +22,7 @@ fn lines(list: &[Relation]) -> Vec<String> {
 #[test]
 fn an_id_gives_its_definition_then_one_line_per_file_with_a_count() {
     let db = seeded();
-    let got = lines(&related(&db, "D-1", false).expect("related"));
+    let got = lines(&related(&db, &Ids::standard(), "D-1", false).expect("related"));
     assert_eq!(
         got,
         [
@@ -35,7 +35,7 @@ fn an_id_gives_its_definition_then_one_line_per_file_with_a_count() {
 #[test]
 fn test_files_show_only_when_all_is_given() {
     let db = seeded();
-    let got = lines(&related(&db, "D-1", true).expect("related"));
+    let got = lines(&related(&db, &Ids::standard(), "D-1", true).expect("related"));
     assert!(
         got.contains(&"named in     tests/flow.rs:4".to_string()),
         "{got:?}"
@@ -46,7 +46,7 @@ fn test_files_show_only_when_all_is_given() {
 fn a_file_gives_links_imports_tests_and_its_map() {
     let db = seeded();
     assert_eq!(
-        lines(&related(&db, "docs/a.md", false).expect("related")),
+        lines(&related(&db, &Ids::standard(), "docs/a.md", false).expect("related")),
         [
             "links to     docs/b.md:5",
             "names        D-1:3",
@@ -55,7 +55,7 @@ fn a_file_gives_links_imports_tests_and_its_map() {
         ]
     );
     assert_eq!(
-        lines(&related(&db, "src/zip.ts", false).expect("related")),
+        lines(&related(&db, &Ids::standard(), "src/zip.ts", false).expect("related")),
         [
             "imported by  src/main.ts:1",
             "tested by    src/zip.test.ts:1",
@@ -77,14 +77,19 @@ fn a_symbol_gives_where_it_is_defined_and_who_imports_it() {
 fn sql_answers_a_select_and_refuses_anything_else() {
     let db = seeded();
     assert_eq!(
-        sql(&db, "select count(*) as n from files").expect("sql"),
+        sql(&db, "select count(*) as n from files", true).expect("sql"),
         ["{\"n\":6}"]
     );
-    assert!(sql(&db, "delete from files").is_err());
-    assert!(sql(&db, "select 1; delete from files").is_err());
-    assert!(sql(&db, "with x as (select 1) delete from files").is_err());
+    assert!(sql(&db, "delete from files", false).is_err());
+    assert!(sql(&db, "select 1; delete from files", false).is_err());
+    assert!(sql(&db, "with x as (select 1) delete from files", false).is_err());
     assert_eq!(
-        sql(&db, "select count(*) as n from files").expect("sql"),
-        ["{\"n\":6}"]
+        sql(&db, "select count(*) as n from files", false).expect("sql"),
+        ["n", "6"]
+    );
+    let cells = "select 'a\tb' as \"x y\", NULL as z, 'line\none' as w, 1.5 as r, 'c:\\d' as s";
+    assert_eq!(
+        sql(&db, cells, false).expect("sql"),
+        ["x y\tz\tw\tr\ts", "a\\tb\t\tline\\none\t1.5\tc:\\\\d"]
     );
 }

@@ -1,9 +1,11 @@
 # Choosing the product's stack: fastest first
 
-*Status: proposed, 2026-11-30, 
-Used once, by task [D-2](../../records/tasks/d/0-999/0-99/d-2-choose-the-stack.md), when a project starts from the
+*Status: proposed, 2026-11-30, asked by the owner in
+R-20261130-6 and
+R-20261130-7.
+Used once, by task [D-2](../../records/tasks/2026/11/design-2-choose-the-stack.md), when a project starts from the
 template; its result is an ADR, and this guide is then superseded by it. The template's own tools are
-Rust whatever is chosen here ([ADR-0008](../adr/0008-the-repo-s-tools-are-rust-the-product-s-stack-is-the-project-s.md)).*
+Rust whatever is chosen here ([tadr-8](../adr/template/tadr-8-the-repo-s-tools-are-rust-the-product-s-stack-is-the-project-s.md)).*
 
 ## The rule
 

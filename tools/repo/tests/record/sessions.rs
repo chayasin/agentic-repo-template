@@ -47,23 +47,27 @@ fn an_adr_is_written_on_a_branch_and_commits_nothing() {
     let dir = records();
     let root = dir.path();
     git(root, &["checkout", "-q", "-b", "docs/x"]);
-    let out = ok(root, &["adr", "Lists are generated"]);
-    assert_eq!(out.trim(), "wrote docs/adr/0001-lists-are-generated.md");
-    let file = fs::read_to_string(root.join("docs/adr/0001-lists-are-generated.md")).expect("read");
+    let out = ok(root, &["adr", "Lists are generated", "--topic", "records"]);
+    let path = out.trim().strip_prefix("wrote ").expect("wrote").to_owned();
+    let month = path
+        .strip_prefix("docs/adr/")
+        .and_then(|p| p.strip_suffix("/adr-1-lists-are-generated.md"))
+        .expect("filed by date");
+    assert_eq!(month.len(), 7, "{path}");
+    let file = fs::read_to_string(root.join(&path)).expect("read");
+    let date = format!("date: \"{}-", month.replace('/', "-"));
+    assert!(file.contains(&date), "{file}");
     assert!(
-        file.contains("id: \"ADR-0001\"\nstatus: \"proposed\"\ndate: \""),
+        file.contains("id: \"adr-1\"\nstatus: \"proposed\"\ndate: \""),
         "{file}"
     );
-    assert!(
-        file.contains("status_note: \"\"\namends: []\n---\n# ADR-0001 — Lists are generated\n")
-    );
+    assert!(file.contains("status_note: \"\"\namends: []\n---\n# adr-1 — Lists are generated\n"));
     let list = fs::read_to_string(root.join("docs/adr/README.md")).expect("list");
-    assert!(
-        list.contains("| [0001](0001-lists-are-generated.md) | Lists are generated | proposed |"),
-        "{list}"
-    );
+    let row = format!("- [adr-1]({month}/adr-1-lists-are-generated.md) Lists are generated");
+    assert!(list.contains(&row), "{list}");
+    assert!(root.join(format!("docs/adr/{month}/README.md")).exists());
     assert_eq!(subject(root), "base");
-    assert!(git(root, &["status", "--porcelain"]).contains("docs/adr/0001"));
+    assert!(git(root, &["status", "--porcelain"]).contains("docs/adr/"));
     assert_eq!(
         git(root, &["diff", "--stat", "--", "records", "docs/status.md"]),
         ""
@@ -87,7 +91,7 @@ fn a_record_command_is_refused_off_main_or_with_uncommitted_changes() {
 fn an_adr_is_refused_on_main() {
     let dir = records();
     let root = dir.path();
-    let said = fails(root, &["adr", "Not here"]);
-    assert!(said.contains("just start <ID> docs"), "{said}");
+    let said = fails(root, &["adr", "Not here", "--topic", "records"]);
+    assert!(said.contains("`just start <ID>`"), "{said}");
     assert!(!root.join("docs/adr/0001-not-here.md").exists());
 }

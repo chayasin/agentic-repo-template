@@ -101,7 +101,7 @@ pub fn records() -> tempfile::TempDir {
     write(root, "docs/status.md", "# Status\n\nIntro.\n");
     write(
         root,
-        "records/tasks/d-1-first.md",
+        "records/tasks/d/0-999/0-99/d-1-first.md",
         "---\nid: \"D-1\"\nmilestone: \"M1\"\nstate: \"open\"\ntitle: \"First\"\nresult: \"\"\nnext: 1\nfrom: []\nblocked_by: []\n---\n# D-1 — First\n\nThe words.\n",
     );
     assert!(repo(root, &["lists"]).0);
@@ -139,4 +139,26 @@ pub fn append_to(path: &Path, text: &str) {
         .open(path)
         .expect("open");
     file.write_all(text.as_bytes()).expect("append");
+}
+
+pub fn dated(place: &str, name: &str) -> String {
+    let out = Command::new("date")
+        .args(["-u", "+%Y/%m"])
+        .output()
+        .expect("date");
+    format!("{place}/{}/{name}", text(&out.stdout).trim())
+}
+
+pub fn file_named(root: &Path, place: &str, prefix: &str) -> Option<std::path::PathBuf> {
+    for entry in std::fs::read_dir(root.join(place)).ok()?.flatten() {
+        let name = entry.file_name().to_string_lossy().into_owned();
+        if entry.path().is_dir() {
+            if let Some(found) = file_named(root, &format!("{place}/{name}"), prefix) {
+                return Some(found);
+            }
+        } else if name.starts_with(prefix) {
+            return Some(entry.path());
+        }
+    }
+    None
 }

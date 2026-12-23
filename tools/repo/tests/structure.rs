@@ -28,7 +28,7 @@ fn a_good_tree_passes_with_no_failures_and_no_warnings() {
 }
 
 #[test]
-fn s1_s2_s3_fail_a_stray_folder_root_file_empty_folder_and_bad_name() {
+fn s1_s2_fail_a_stray_folder_root_file_and_empty_folder_and_s3_warns_a_bad_name() {
     let dir = tree();
     write(dir.path(), "stray/x.md", "# X\n");
     write(dir.path(), "notes.txt", "x");
@@ -40,60 +40,56 @@ fn s1_s2_s3_fail_a_stray_folder_root_file_empty_folder_and_bad_name() {
         "stray  S-1  a top folder that is not in the AGENTS.md map",
         "notes.txt  S-1  a root file that is not on the settings' list",
         "docs/empty  S-2  a folder that is empty or holds only a README",
-        "docs/Bad_Name.md  S-3  a name that breaks the naming rule of its folder",
+        "docs/Bad_Name.md  S-3 warn  a name that breaks the naming rule of its folder",
     ] {
         assert!(text.contains(want), "{want}\n{text}");
     }
 }
 
 #[test]
-fn s4_fails_over_the_limit_and_only_warns_over_the_aim() {
-    let dir = tree();
-    add(
-        dir.path(),
-        "long.md",
-        &doc("L", "draft", &"x\n".repeat(110)),
-    );
-    let (ok, text) = out(dir.path());
-    assert!(ok, "{text}");
-    assert!(
-        text.contains("docs/long.md  S-4 warn  114 lines, over the aim of 100"),
-        "{text}"
-    );
-    add(
-        dir.path(),
-        "huge.md",
-        &doc("H", "draft", &"x\n".repeat(160)),
-    );
-    let (ok, text) = out(dir.path());
-    assert!(!ok);
-    assert!(
-        text.contains("docs/huge.md  S-4  164 lines, over the limit of 150"),
-        "{text}"
-    );
-}
-
-#[test]
-fn s5_fails_a_missing_status_line_and_a_status_its_kind_does_not_allow() {
+fn s5_warns_on_a_doc_s_status_line_and_fails_a_doc_with_no_title() {
     let dir = tree();
     add(dir.path(), "a.md", "# A\n\nNo status.\n");
     add(dir.path(), "b.md", &doc("B", "maybe", ""));
-    let text = out(dir.path()).1;
-    assert!(text.contains("docs/a.md  S-5  no status line"), "{text}");
+    let (ok, text) = out(dir.path());
+    assert!(ok, "{text}");
+    for want in [
+        "docs/a.md  S-5 warn  no status line",
+        "docs/b.md  S-5 warn  status \"maybe\" is not one its kind allows",
+    ] {
+        assert!(text.contains(want), "{want}\n{text}");
+    }
+    add(dir.path(), "c.md", "No title.\n");
+    let (ok, text) = out(dir.path());
+    assert!(!ok, "{text}");
     assert!(
-        text.contains("docs/b.md  S-5  status \"maybe\" is not one its kind allows"),
+        text.contains("docs/c.md:1  S-5  does not open with its title"),
         "{text}"
     );
 }
 
 #[test]
-fn s7_fails_a_rule_or_section_number_that_does_not_exist_and_s11_warns_on_a_superseded_link() {
+fn a_history_chapter_needs_no_status_line() {
+    let dir = tree();
+    write(
+        dir.path(),
+        "docs/history/01-design.md",
+        "# 1 Design\n\nText.\n",
+    );
+    let (_, text) = out(dir.path());
+    assert!(!text.contains("docs/history/01-design.md  S-5"), "{text}");
+}
+
+#[test]
+fn s7_and_s11_warn_on_a_missing_rule_or_section_number_and_a_superseded_link() {
     let dir = tree();
     let more = "[rule 9](../AGENTS.md) and [§4](guide.md) and [rule 2](../AGENTS.md)";
     add(dir.path(), "c.md", &doc("C", "draft", more));
     add(dir.path(), "old.md", &doc("Old", "superseded", ""));
     add(dir.path(), "new.md", &doc("New", "draft", "[old](old.md)"));
-    let text = out(dir.path()).1;
+    let (ok, text) = out(dir.path());
+    assert!(ok, "{text}");
+    assert!(text.contains("0 failures, 4 warnings"), "{text}");
     assert!(
         text.contains("docs/c.md:5  S-7  \"rule 9\" is not a rule in AGENTS.md"),
         "{text}"
@@ -188,7 +184,7 @@ fn comments_fail_in_the_justfile_yaml_and_shell_files_but_not_in_strings() {
 }
 
 #[test]
-fn s17_fails_a_source_file_over_200_lines_and_a_test_file_over_400() {
+fn s17_warns_on_a_source_file_over_200_lines_and_a_test_file_over_400_with_no_change_known() {
     let dir = tree();
     let root = dir.path();
     write(root, "apps/a/src/long.rs", &"let a = 1;\n".repeat(201));
@@ -196,16 +192,16 @@ fn s17_fails_a_source_file_over_200_lines_and_a_test_file_over_400() {
     write(root, "apps/a/tests/mid.rs", &"let a = 1;\n".repeat(400));
     write(root, "apps/a/tests/long.rs", &"let a = 1;\n".repeat(401));
     write(root, "apps/a/src/tests.rs", &"let a = 1;\n".repeat(401));
-    let (ok, text) = out(root);
-    assert!(!ok, "{text}");
+    let text = out(root).1;
     for want in [
-        "apps/a/src/long.rs  S-17  201 lines, over the limit of 200",
-        "apps/a/tests/long.rs  S-17  401 lines, over the limit of 400",
-        "apps/a/src/tests.rs  S-17  401 lines, over the limit of 400",
+        "apps/a/src/long.rs  S-17 warn  201 lines, over the limit of 200",
+        "apps/a/tests/long.rs  S-17 warn  401 lines, over the limit of 400",
+        "apps/a/src/tests.rs  S-17 warn  401 lines, over the limit of 400",
     ] {
         assert!(text.contains(want), "{want}\n{text}");
     }
     assert_eq!(text.matches("S-17").count(), 3, "{text}");
+    assert!(!text.contains("S-17  "), "{text}");
 }
 
 #[test]
@@ -273,11 +269,12 @@ fn s3_fails_the_old_flat_request_and_session_names() {
     );
     let (ok, text) = out(dir.path());
     assert!(!ok);
-    for want in ["2026-11-30-first.md", "2026-11/", "2026-11-30-second.md"] {
-        assert!(
-            text.contains(want) && text.contains("S-3"),
-            "{want}: {text}"
-        );
+    for want in [
+        "records/requests/2026-11-30-first.md  S-3  ",
+        "records/sessions/2026-11/x.md  S-3  ",
+        "2026-11-30-second.md  S-3  ",
+    ] {
+        assert!(text.contains(want), "{want}: {text}");
     }
 }
 
@@ -300,4 +297,33 @@ fn s1_skips_files_and_folders_git_ignores() {
         !text.contains(".DS_Store") && !text.contains("scratch"),
         "{text}"
     );
+}
+
+#[test]
+fn s18_fails_a_missing_flow_section_and_a_profile_that_is_not_named() {
+    let dir = tree();
+    let root = dir.path();
+    let path = root.join("docs/conventions/settings.yaml");
+    let text = fs::read_to_string(&path).expect("settings");
+    fs::write(
+        &path,
+        text.replace("profile: balanced", "profile: reckless"),
+    )
+    .expect("write");
+    let (ok, text) = out(root);
+    assert!(!ok, "{text}");
+    assert!(text.contains("S-18  flow.profile is reckless"), "{text}");
+    let start = text_of(&path).find("\nflow:").expect("flow");
+    let end = text_of(&path)
+        .find("\nenvironments:")
+        .expect("environments");
+    let without = format!("{}{}", &text_of(&path)[..start], &text_of(&path)[end..]);
+    fs::write(&path, without).expect("write");
+    let (ok, text) = out(root);
+    assert!(!ok, "{text}");
+    assert!(text.contains("S-18  "), "{text}");
+}
+
+fn text_of(path: &Path) -> String {
+    fs::read_to_string(path).expect("settings")
 }

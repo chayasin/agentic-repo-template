@@ -120,7 +120,30 @@ fn check_fails_a_broken_link_and_a_file_missing_from_its_map() {
         "{out}"
     );
     assert!(
-        out.contains("docs/extra.md  S-8  not in docs/README.md"),
+        out.contains("docs/extra.md  S-8 warn  not in docs/README.md"),
+        "{out}"
+    );
+}
+
+#[test]
+fn links_to_the_tools_examples_pass_only_in_a_copy_with_none() {
+    let dir = tree();
+    write(
+        dir.path(),
+        "docs/extra.md",
+        "# Extra\n\nSee [e](../tools/repo/contracts/a.example.json), [c](../tools/repo/contracts/a.cases.tsv).\n",
+    );
+    let (_, out) = repo(dir.path(), &["check"]);
+    assert!(!out.contains("S-6"), "{out}");
+    write(dir.path(), "tools/repo/contracts/b.example.json", "{}\n");
+    let (ok, out) = repo(dir.path(), &["check"]);
+    assert!(!ok);
+    assert!(
+        out.contains("S-6  no file tools/repo/contracts/a.example.json"),
+        "{out}"
+    );
+    assert!(
+        out.contains("S-6  no file tools/repo/contracts/a.cases.tsv"),
         "{out}"
     );
 }

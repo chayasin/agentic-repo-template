@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A folder's AGENTS.md and its CLAUDE.md, docs/contracts/repo/folder-agents.md, version 0.1",
+  "type": "object",
+  "required": ["folder", "area", "rules", "claude"],
+  "additionalProperties": false,
+  "properties": {
+    "folder": {
+      "allOf": [
+        { "$ref": "repo-common.json#/$defs/path" },
+        { "pattern": "/$" }
+      ]
+    },
+    "area": { "$ref": "repo-common.json#/$defs/name" },
+    "rules": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[^\\s][^\\n]*[^\\s]$",
+        "maxLength": 300
+      }
+    },
+    "claude": { "const": "@AGENTS.md\n" }
+  }
+}

@@ -75,6 +75,7 @@ pub fn readme_only(repo: &Repo) -> Vec<Problem> {
         .iter()
         .filter(|f| !repo.settings.is_owner(&format!("{f}/")))
         .filter(|f| !places.contains(&f.as_str()))
+        .filter(|f| !crate::pocs::is_card_folder(repo.settings, f))
         .filter(|f| !counts.contains_key(f.as_str()))
         .map(|f| {
             problem(
@@ -107,70 +108,73 @@ fn patterns(repo: &Repo) -> Patterns {
         task: re(&n.task.pattern),
         session: re(&n.session.pattern),
         kebab: re(&n.kebab),
-        task_name: re(r"^[a-z]-\d"),
+        task_name: re(r"^[a-z]+-\d"),
     }
 }
 
-fn pattern_for<'a>(repo: &Repo, re: &'a Patterns, dir: &str, name: &str) -> &'a Regex {
+fn record_pattern<'a>(repo: &Repo, re: &'a Patterns, dir: &str, name: &str) -> Option<&'a Regex> {
     let p = &repo.settings.places;
     let is = |place: &String| dir == bare(place);
     let within = |place: &String| is(place) || dir.starts_with(&format!("{}/", bare(place)));
     if is(&p.requests) {
-        &re.request
-    } else if is(&p.adrs) {
-        &re.adr
-    } else if within(&p.questions) && name.starts_with("q-") {
-        &re.question
+        Some(&re.request)
+    } else if within(&p.adrs) && name.ends_with(".md") {
+        Some(&re.adr)
+    } else if within(&p.questions) && re.task_name.is_match(name) {
+        Some(&re.question)
     } else if within(&p.tasks) && re.task_name.is_match(name) {
-        &re.task
+        Some(&re.task)
     } else if dir.starts_with(&format!("{}/", bare(&p.sessions))) {
-        &re.session
+        Some(&re.session)
     } else {
-        &re.kebab
+        None
     }
+}
+
+fn in_records(repo: &Repo, dir: &str) -> bool {
+    let p = &repo.settings.places;
+    [
+        &p.requests,
+        &p.adrs,
+        &p.questions,
+        &p.tasks,
+        &p.requirements,
+        &p.sessions,
+    ]
+    .iter()
+    .map(|place| bare(place))
+    .any(|place| dir == place || dir.starts_with(&format!("{place}/")))
 }
 
 pub fn names(repo: &Repo) -> Vec<Problem> {
     let re = patterns(repo);
     let upper = &repo.settings.structure.names.allowed_upper;
     let files = repo.tree.files.iter().map(|e| e.path.as_str());
-    let mut bad: Vec<&str> = files
+    let mut bad: Vec<(&str, &'static str)> = files
         .chain(repo.tree.folders.iter().map(String::as_str))
         .filter(|p| !repo.settings.is_owner(p))
-        .filter(|p| {
+        .filter_map(|p| {
             let name = name_of(p);
-            !(name.starts_with('.') || upper.iter().any(|u| u == name))
-                && !pattern_for(repo, &re, parent(p), name).is_match(name)
+            if name.starts_with('.') || upper.iter().any(|u| u == name) {
+                return None;
+            }
+            let dir = parent(p);
+            let rule = record_pattern(repo, &re, dir, name).unwrap_or(&re.kebab);
+            let check = if in_records(repo, dir) {
+                "S-3"
+            } else {
+                "S-3 warn"
+            };
+            (!rule.is_match(name)).then_some((p, check))
         })
         .collect();
     bad.sort_unstable();
     bad.into_iter()
-        .map(|p| {
+        .map(|(p, check)| {
             let message = "a name that breaks the naming rule of its folder".into();
-            problem(p, 0, "S-3", message)
+            problem(p, 0, check, message)
         })
         .collect()
-}
-
-fn misplaced(repo: &Repo, place: &str, tasks: bool, path: &str) -> Option<String> {
-    let filing = &repo.settings.filing;
-    let want = crate::filing::expected_dir(filing, bare(place), tasks, path)?;
-    let here = parent(path);
-    (here != want && !(filing.flat && here == bare(place))).then_some(want)
-}
-
-pub fn filed(repo: &Repo) -> Vec<Problem> {
-    let p = &repo.settings.places;
-    let mut found = Vec::new();
-    for e in &repo.tree.files {
-        for (place, tasks) in [(&p.tasks, true), (&p.questions, false)] {
-            if let Some(want) = misplaced(repo, place, tasks, &e.path) {
-                let message = format!("filed by its ID: it belongs in {want}/");
-                found.push(problem(&e.path, 0, "S-3", message));
-            }
-        }
-    }
-    found
 }
 
 #[cfg(test)]

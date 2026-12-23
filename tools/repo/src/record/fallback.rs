@@ -29,6 +29,7 @@ pub(super) fn line_of(raw: &str, number: usize, now: &str) -> Option<Option<Line
         name: format!("fallback-{number:08}"),
         at,
         prompt,
+        by: "hook",
     }))
 }
 

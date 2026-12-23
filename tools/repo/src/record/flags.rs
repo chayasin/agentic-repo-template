@@ -12,7 +12,8 @@ pub fn one(args: &[&str], name: &str) -> Option<String> {
 
 pub fn refuse(command: &str, args: &[&str]) -> Result<(), String> {
     let fixed = match command {
-        "adr" | "ask" => 1,
+        "adr" => return check(&args[1..], &[("topic", true)]),
+        "ask" => 1,
         "session" | "done" => 2,
         "change" | "drop" => 3,
         "answer" => 4,

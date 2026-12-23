@@ -39,6 +39,10 @@ fn symbol_finds_a_rust_definition_and_its_importers() {
 fn sql_answers_a_select_and_fails_on_a_write() {
     let dir = seeded();
     let (ok, out) = repo(dir.path(), &["sql", "select count(*) as n from symbols"]);
+    assert!(ok && out == "n\n1\n", "{out}");
+    let query = "select count(*) as n from symbols";
+    let (ok, out) = repo(dir.path(), &["sql", query, "--json"]);
     assert!(ok && out.trim() == "{\"n\":1}", "{out}");
+    assert!(!repo(dir.path(), &["sql", query, "--tsv"]).0);
     assert!(!repo(dir.path(), &["sql", "delete from files"]).0);
 }

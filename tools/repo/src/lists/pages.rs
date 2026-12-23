@@ -36,13 +36,13 @@ pub fn whole(groups: &[Group]) -> String {
     blocks.join("\n\n")
 }
 
-struct Page {
-    name: String,
-    title: String,
-    lines: Vec<String>,
+pub struct Page {
+    pub name: String,
+    pub title: String,
+    pub lines: Vec<String>,
 }
 
-fn pages(stem: &str, groups: &[Group], size: usize) -> Vec<Page> {
+pub fn pages(stem: &str, groups: &[Group], size: usize) -> Vec<Page> {
     let mut found = Vec::new();
     for group in groups {
         let chunks: Vec<&[String]> = group.lines.chunks(size.max(1)).collect();
@@ -71,7 +71,7 @@ fn pages(stem: &str, groups: &[Group], size: usize) -> Vec<Page> {
     found
 }
 
-fn page_text(back: &str, note: &str, page: &Page) -> String {
+pub fn page_text(back: &str, note: &str, page: &Page) -> String {
     let head = format!("# {}\n\n[Back to the list]({back})", page.title);
     framed(&head, note, &page.lines.join("\n"))
 }

@@ -1,3 +1,4 @@
+use super::finish::{close_out, pick, remove_branch};
 use super::names::{Branch, parse};
 use super::{Ctx, git, records};
 use std::path::{Path, PathBuf};
@@ -10,10 +11,11 @@ pub struct Landed {
 }
 
 pub(super) fn branches_of(ctx: &Ctx, id: &str) -> Result<Vec<(String, Branch)>, String> {
+    let known = super::names::Known::of(ctx);
     Ok(git::local_branches(&ctx.root)?
         .into_iter()
         .map(|name| {
-            let branch = parse(&name, &ctx.settings.branches);
+            let branch = parse(&name, &known);
             (name, branch)
         })
         .filter(|(_, b)| b.id() == Some(id))
@@ -62,71 +64,41 @@ pub(super) fn with_tree<T>(
     result
 }
 
-fn squash(ctx: &Ctx, branch: &str, onto: &str, message: &str) -> Result<String, String> {
+struct Closing<'a> {
+    id: &'a str,
+    result: &'a str,
+}
+
+struct Commit<'a> {
+    message: &'a str,
+    closing: Option<Closing<'a>>,
+}
+
+fn squash(ctx: &Ctx, branch: &str, onto: &str, commit: &Commit) -> Result<String, String> {
     with_tree(ctx, onto, |path| {
         git::run(path, &["merge", "--squash", "-q", branch])?;
         if git::ok(path, &["diff", "--cached", "--quiet"]) {
             return Err(format!("{branch} changes nothing"));
         }
-        warn_if_big(ctx, path, branch);
-        let made = commit_squash(ctx, path, onto, message);
-        if made.is_err() {
+        commit_squash(ctx, path, onto, commit).map_err(|why| {
             let _ = git::run(path, &["reset", "-q", "--hard", "HEAD"]);
-        }
-        made
+            crate::record::rolled_back(ctx, &why)
+        })
     })
 }
 
-fn warn_if_big(ctx: &Ctx, path: &Path, branch: &str) {
-    let lines = git::text(path, &["diff", "--cached", "--numstat"])
-        .lines()
-        .filter_map(|l| {
-            let mut cols = l.split('\t');
-            Some(cols.next()?.parse::<usize>().ok()? + cols.next()?.parse::<usize>().ok()?)
-        })
-        .sum::<usize>();
-    let max = ctx.settings.branches.max_diff_lines;
-    if lines > max {
-        eprintln!(
-            "warning: {branch} changes {lines} lines, over maxDiffLines ({max}); cut the task smaller next time"
-        );
-    }
-}
-
-fn commit_squash(ctx: &Ctx, path: &Path, onto: &str, message: &str) -> Result<String, String> {
+fn commit_squash(ctx: &Ctx, path: &Path, onto: &str, commit: &Commit) -> Result<String, String> {
     if *onto == ctx.settings.branches.main {
+        if let Some(done) = &commit.closing {
+            records::close(ctx, done.id, done.result)?;
+        }
         let here = Ctx::open(path)?;
         records::lists_in(path)?;
         records::stage(&here)?;
     }
-    git::run(path, &["commit", "-q", "-m", message])?;
+    let message = crate::adapt::land_lines::with_warnings(path, commit.message)?;
+    git::run(path, &["commit", "-q", "-m", &message])?;
     git::run(path, &["rev-parse", "--short", "HEAD"])
-}
-
-fn pick(ctx: &Ctx, commit: &str) -> Result<String, String> {
-    if !git::ok(&ctx.root, &["cherry-pick", "-x", commit]) {
-        git::ok(&ctx.root, &["cherry-pick", "--abort"]);
-        return Err(format!(
-            "the hotfix {commit} is on its release line but conflicts on main; main is unchanged; pick it in {} with git cherry-pick -x {commit}, resolve it, then close the task with just done",
-            ctx.root.display()
-        ));
-    }
-    git::run(&ctx.root, &["rev-parse", "--short", "HEAD"])
-}
-
-fn record_done(ctx: &Ctx, id: &str, result: &str) -> Result<(), String> {
-    records::close(ctx, id, result)?;
-    records::lists_in(&ctx.root)?;
-    records::commit(ctx, &format!("records: {id} done")).map(|_| ())
-}
-
-fn close_out(ctx: &Ctx, id: &str, result: &str, name: &str) -> Result<(), String> {
-    record_done(ctx, id, result).map_err(|why| crate::record::rolled_back(ctx, &why))?;
-    if let Some(tree) = git::tree_of(&ctx.root, name) {
-        let path = tree.to_string_lossy();
-        git::run(&ctx.root, &["worktree", "remove", "--force", &path])?;
-    }
-    git::run(&ctx.root, &["branch", "-D", "-q", name]).map(|_| ())
 }
 
 pub enum Failure {
@@ -135,6 +107,7 @@ pub enum Failure {
         commit: String,
         onto: String,
         why: String,
+        closed: bool,
     },
 }
 
@@ -146,19 +119,34 @@ struct Squashed {
     commit: String,
 }
 
-fn squashed(ctx: &Ctx, id: &str) -> Result<Squashed, String> {
+fn squashed(ctx: &Ctx, id: &str, result: &str) -> Result<Squashed, String> {
     records::on_clean_main(ctx)?;
     let task = records::find_task(ctx, id)?;
     let (name, branch) = branch_of(ctx, id)?;
     let hotfix = matches!(branch, Branch::Hotfix { .. });
     let onto = onto_of(ctx, &branch);
+    if !hotfix {
+        crate::record::task::refuse_open_children(ctx, id)?;
+    }
     super::review::require_approval(ctx, id, &name)?;
     super::rebase::rebase_and_check(ctx, &name, &onto)?;
     let lock = super::lock::Lock::acquire(&ctx.root)?;
     super::current::still_current(ctx, &name, &onto)?;
     super::review::require_approval(ctx, id, &name)?;
-    let message = format!("{} {}\n\nTask: {}", task.id, task.title, task.id);
-    let commit = squash(ctx, &name, &onto, &message)?;
+    let message = crate::adapt::land_lines::message(
+        (&task.id, &task.title),
+        &crate::adapt::messages_between(&ctx.root, &onto, &name),
+    );
+    let closing = (!hotfix).then_some(Closing { id, result });
+    let commit = squash(
+        ctx,
+        &name,
+        &onto,
+        &Commit {
+            message: &message,
+            closing,
+        },
+    )?;
     Ok(Squashed {
         _lock: lock,
         name,
@@ -171,22 +159,24 @@ fn squashed(ctx: &Ctx, id: &str) -> Result<Squashed, String> {
 pub fn land(ctx: &Ctx, id: &str, result: &str) -> Result<Landed, Failure> {
     let wait = std::time::Duration::from_secs(ctx.settings.branches.land_wait_minutes * 60);
     let _turn = super::lock::Lock::lander(&ctx.root, wait).map_err(Failure::Before)?;
-    let done = squashed(ctx, id).map_err(Failure::Before)?;
+    let done = squashed(ctx, id, result).map_err(Failure::Before)?;
     let (commit, onto) = (done.commit.clone(), done.onto.clone());
-    let after = |why: String| Failure::After {
+    let after = |why: String, closed: bool| Failure::After {
         commit: commit.clone(),
         onto: onto.clone(),
         why,
+        closed,
     };
     let picked = if done.hotfix {
-        Some(pick(ctx, &commit).map_err(after)?)
+        let picked = pick(ctx, &commit).map_err(|why| after(why, false))?;
+        let cited = format!("{commit}, picked onto main as {picked}");
+        close_out(ctx, id, &format!("{result} ({cited})"), &done.name)
+            .map_err(|why| after(why, false))?;
+        Some(picked)
     } else {
+        remove_branch(ctx, &done.name).map_err(|why| after(why, true))?;
         None
     };
-    let cited = picked.as_ref().map_or(commit.clone(), |p| {
-        format!("{commit}, picked onto main as {p}")
-    });
-    close_out(ctx, id, &format!("{result} ({cited})"), &done.name).map_err(after)?;
     Ok(Landed {
         branch: done.name,
         commit,

@@ -60,7 +60,7 @@ fn put_tasks(root: &std::path::Path) {
 }
 
 #[test]
-fn a_dropped_requirement_has_no_open_task_and_an_undo_for_each_done_one() {
+fn a_dropped_requirement_warns_on_an_open_task_and_a_done_one_with_no_undo() {
     let (dir, day) = ledger();
     let root = dir.path();
     let (a, b) = (day.message(1), day.message(2));
@@ -77,8 +77,12 @@ fn a_dropped_requirement_has_no_open_task_and_an_undo_for_each_done_one() {
         "for names RQ-9, which is no requirement",
         "undoes names D-8, which is no task",
     ] {
-        assert!(said.contains(want), "{want}\n{said}");
+        assert!(
+            said.contains(&format!("S-15 warn  {want}")),
+            "{want}\n{said}"
+        );
     }
+    assert!(!said.contains("  S-15  "), "{said}");
     write(
         root,
         &format!("{TASKS}/d-5-t.md"),
@@ -98,7 +102,7 @@ fn a_history_grows_by_new_lines_only_and_a_requirement_is_not_deleted() {
     let root = dir.path();
     let (m1, m2) = (day.message(1), day.message(2));
     ok(root, &["want", "A button", &m1, "--area", "report"]);
-    let path = "records/requirements/report/rq-1-a-button.md";
+    let path = &dated("records/requirements", "req-1-a-button.md");
     let mut text = fs::read_to_string(root.join(path)).expect("read");
     assert!(!repo_check(root).contains("S-15"));
     text = text.replace("· added · A button\n", "· added · A big button\n");
@@ -158,7 +162,7 @@ fn a_committed_edit_of_a_history_or_a_request_is_found_from_repo_base() {
         &["want", "A button", &day.message(1), "--area", "report"],
     );
     let before = git(root, &["rev-parse", "HEAD"]);
-    let path = "records/requirements/report/rq-1-a-button.md";
+    let path = &dated("records/requirements", "req-1-a-button.md");
     let edited = read_file(root, path).replace("· added · A button\n", "· added · A big button\n");
     std::fs::write(root.join(path), edited).expect("write");
     let request = git(root, &["ls-files", "records/requests"])

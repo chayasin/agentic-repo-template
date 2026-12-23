@@ -32,7 +32,7 @@ Needs [Rust](https://rustup.rs) and [just](https://just.systems). MIT licensed.
 
 ## Starting a project from this template
 
-Task [D-1](records/tasks/d/0-999/0-99/d-1-fill-in-the-template.md) walks through. Short:
+Task [D-1](records/tasks/2026/11/design-1-fill-in-the-template.md) walks through. Short:
 
 1. **Copy**, no history: `gh repo create <name> --private --clone --template chayasin/agentic-repo-template`, or copy folder, `git init -b main`.
 2. **Set up:** install [Rust](https://rustup.rs), [just](https://just.systems); `just setup` (tools, `commit-msg` hook running `just check`).
@@ -51,7 +51,7 @@ Task [D-1](records/tasks/d/0-999/0-99/d-1-fill-in-the-template.md) walks through
    }
    ```
 
-8. **Language.** [conventions](docs/conventions/README.md) neutral. Add language rules as conventions file, checks to `justfile`; [choosing the stack](docs/design/choosing-the-stack.md), fastest first. Repo tools Rust always ([ADR-0008](docs/adr/0008-the-repo-s-tools-are-rust-the-product-s-stack-is-the-project-s.md)).
+8. **Language.** [conventions](docs/conventions/README.md) neutral. Add language rules as conventions file, checks to `justfile`; [choosing the stack](docs/design/choosing-the-stack.md), fastest first. Repo tools Rust always ([tadr-8](docs/adr/template/tadr-8-the-repo-s-tools-are-rust-the-product-s-stack-is-the-project-s.md)).
 
 When D-1 is done: replace this README's template sections (above and this one) with the project's
 title, one line on what it does, and its status.
@@ -78,15 +78,16 @@ tools/repo/        the one Rust tool: index, checks, record and branch commands
 | `just find "<words>"`, `just related <path or ID>`, `just symbol <name>` | Index search |
 | `just request` | Record owner message verbatim (hook does each chat message); refuses words identical to one of the last few unless `--again` |
 | `just ask "<title>" < body` (body on stdin), `just answer …` | Question; answer |
-| `just task M1 "<title>"`, `just done D-n "<result>"` | Open; close task |
-| `just adr "<title>"` | Next ADR, proposed |
+| `just task M1 "<title>" --kind <kind> [--body] [--claim\|--done "<result>"]`, `just done <ID> "<result>"` | Open (brief on stdin, claimed or done in the same commit); close a task that lands nothing |
+| `just flow [<knob>]` | The active flow profile: how much checking a task gets |
+| `just adr "<title>" --topic <topic>` | Next ADR, proposed |
 | `just review <ID> <verdict> [notes]`, `just reapprove <ID> "<why>"`, `just abandon <ID>` | Record a review; carry an approval over a rebase that changed nothing of the work; free a dead agent's task, keep its branch |
 | `just context <ID> [role]`, `just next [n]` | Reading list for a task; next open tasks |
-| `just want`, `just change`, `just drop`, `just req <RQ-n>`, `just reqs` | Requirements ledger ([requirements](docs/design/requirements.md)) |
+| `just want`, `just change`, `just drop`, `just req <req-n>`, `just reqs` | Requirements ledger ([requirements](docs/design/requirements.md)) |
 | `just test`, `just index` | Run the tests; refresh the index |
 | `just session <slug> "<title>"` | Session; `## Now` feeds `docs/status.md` |
 | `just lists` | Regenerate lists, `docs/status.md` |
 | `just move <from> <to>`, `just split <doc>` | Move file; split long doc; links rewritten |
 | `just commit <message file>` | Checks, commit |
-| `just start <ID> [type]`, `just land <ID> "<result>"` | Task branch in own worktree; land squashed on `main`, close task |
+| `just start <ID>`, `just land <ID> "<result>"` | Task branch in own worktree; land squashed on `main`, close task |
 | `just release <X.Y.Z[-rc.N]>`, `just hotfix <ID> <X.Y>`, `just branches` | Tag (rc = uat); fix shipped version; list branches, health |

@@ -64,9 +64,66 @@ fn an_adr_title_is_the_text_after_the_number_and_other_kinds_are_not_read() {
 }
 
 #[test]
+fn an_adr_title_is_read_after_a_word_id_too() {
+    let found = record_fields("adr", "---\nid: adr-16\n---\n# adr-16 — Use it\n");
+    assert_eq!(value(&found, "#").as_deref(), Some("Use it"));
+}
+
+#[test]
 fn a_request_keeps_its_counter_and_the_first_line_past_the_fence() {
     let text = "---\ndate: \"2026-11-30\"\norder: 1\nmessages: 2\n---\n## R-20261130-1 · 10:02\n\n```\n\n  Make it blue.\nmore\n```\n\n## R-20261130-2 · 10:31\n\n```\nNo.\n```\n";
     let found = record_fields("request", text);
     assert_eq!(value(&found, "messages").as_deref(), Some("2"));
     assert_eq!(value(&found, "first").as_deref(), Some("Make it blue."));
+}
+
+#[test]
+fn a_task_counts_the_checklist_lines_of_its_steps_section_only() {
+    let text = "---\nid: D-1\n---\n# D-1 — T\n\n- [ ] not a step\n\n## Steps\n\n- [x] one\n- [ ] two\n  - [X] three\ntext\n\n## Other\n\n- [ ] elsewhere\n";
+    let found = record_fields("task", text);
+    assert_eq!(value(&found, "steps").as_deref(), Some("3"));
+    assert_eq!(value(&found, "steps_done").as_deref(), Some("2"));
+    let plain = record_fields(
+        "task",
+        "---\nid: D-2\n---\n# D-2 — T\n\n## Steps\n\nnone yet\n",
+    );
+    assert!(value(&plain, "steps").is_none());
+    assert!(value(&record_fields("question", text), "steps").is_none());
+    let clash = record_fields("task", "---\nsteps: 9\n---\n# T\n");
+    assert!(value(&clash, "steps").is_none());
+}
+
+fn rows(found: &[Field]) -> Vec<String> {
+    found
+        .iter()
+        .map(|f| format!("{}|{}|{}", f.key, f.idx, f.value))
+        .collect()
+}
+
+#[test]
+fn a_header_map_and_a_list_of_maps_nest_with_idx_and_deeper_is_left_out() {
+    let text = "---\nname: feat\nsteps:\n  - { role: builder, gate: just check, more: [x] }\n  - { role: reviewer }\nreadsWhen: { \"a change\": [a.md, b.md], deep: { x: 1 } }\n---\n# feat\n";
+    let want = [
+        "name|-1|feat",
+        "steps.role|0|builder",
+        "steps.gate|0|just check",
+        "steps.role|1|reviewer",
+        "readsWhen.a change|0|a.md",
+        "readsWhen.a change|1|b.md",
+    ];
+    assert_eq!(rows(&file_fields("task-kind", text)), want);
+}
+
+#[test]
+fn the_settings_nest_to_any_depth_and_a_list_in_a_listed_item_is_left_out() {
+    let text = "flow:\n  profiles:\n    fast: { reviewRounds: 1, quick: false }\ntasks:\n  states: [open, { name: wait, like: blocked, tags: [a] }]\nempty: []\n";
+    let want = [
+        "flow.profiles.fast.reviewRounds|-1|1",
+        "flow.profiles.fast.quick|-1|false",
+        "tasks.states|0|open",
+        "tasks.states.name|1|wait",
+        "tasks.states.like|1|blocked",
+    ];
+    assert_eq!(rows(&file_fields("settings", text)), want);
+    assert!(file_fields("settings", "a: [unclosed\n").is_empty());
 }

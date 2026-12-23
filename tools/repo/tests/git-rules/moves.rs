@@ -104,3 +104,37 @@ fn a_move_an_earlier_commit_made_is_not_asked_for_again() {
     write(root, "docs/guide.md", "# Guide\n\nLater.\n");
     assert!(check(root, None, None).is_empty());
 }
+
+#[test]
+fn an_adr_filed_by_date_under_its_word_id_is_a_move_and_asks_for_the_line() {
+    let dir = old_tree();
+    let root = dir.path();
+    std::fs::create_dir_all(root.join("docs/adr/2026/11")).expect("mkdir");
+    git(
+        root,
+        &[
+            "mv",
+            "docs/adr/0001-one-thing.md",
+            "docs/adr/2026/11/adr-1-one-thing.md",
+        ],
+    );
+    assert_eq!(
+        messages(&check(root, None, None)),
+        [
+            "moved to docs/adr/2026/11/adr-1-one-thing.md without a Tree-Move: line in the commit message"
+        ]
+    );
+    assert!(check(root, Some("x\n\nTree-Move: feat-113\n"), None).is_empty());
+    git(
+        root,
+        &[
+            "mv",
+            "docs/adr/2026/11/adr-1-one-thing.md",
+            "docs/adr/2026/11/adr-2-one-thing.md",
+        ],
+    );
+    assert_eq!(
+        messages(&check(root, Some("Tree-Move: feat-113\n"), None)),
+        ["an ADR went; supersede it instead"]
+    );
+}

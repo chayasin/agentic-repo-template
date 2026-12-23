@@ -2,15 +2,26 @@ use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+pub const EXAMPLE: &str = ".example.json";
+pub const CASES: &str = ".cases.tsv";
+
 pub struct Doc {
     pub name: String,
     pub rel: String,
     pub value: Value,
 }
 
+pub struct Cases {
+    pub name: String,
+    pub rel: String,
+    pub text: String,
+}
+
 pub struct Files {
+    pub dir: String,
     pub schemas: Vec<Doc>,
-    pub fixtures: Vec<Doc>,
+    pub examples: Vec<Doc>,
+    pub cases: Vec<Cases>,
 }
 
 fn walk(dir: &Path, rel: &str, out: &mut Vec<(PathBuf, String)>) {
@@ -28,7 +39,7 @@ fn walk(dir: &Path, rel: &str, out: &mut Vec<(PathBuf, String)>) {
         };
         if path.is_dir() {
             walk(&path, &here, out);
-        } else if path.extension().is_some_and(|x| x == "json") {
+        } else {
             out.push((path, here));
         }
     }
@@ -39,29 +50,43 @@ fn parse(path: &Path) -> Result<Value, String> {
     serde_json::from_str(&text).map_err(|e| e.to_string())
 }
 
-fn folder(root: &Path, dir: &str, problems: &mut Vec<String>) -> Vec<Doc> {
-    if !root.join(dir).is_dir() {
-        problems.push(format!("{dir}: folder is missing"));
-        return Vec::new();
-    }
-    let mut found = Vec::new();
-    walk(&root.join(dir), "", &mut found);
-    let mut docs = Vec::new();
-    for (path, rel) in found {
-        let name = format!("{dir}/{rel}");
-        match parse(&path) {
-            Ok(value) => docs.push(Doc { name, rel, value }),
-            Err(e) => problems.push(format!("{name}: not readable JSON: {e}")),
-        }
-    }
-    docs
-}
-
 impl Files {
-    pub fn read(root: &Path, problems: &mut Vec<String>) -> Self {
-        Self {
-            schemas: folder(root, "contracts/schemas", problems),
-            fixtures: folder(root, "contracts/fixtures", problems),
+    pub fn read(root: &Path, dir: &str, problems: &mut Vec<String>) -> Self {
+        let mut files = Self {
+            dir: dir.to_owned(),
+            schemas: Vec::new(),
+            examples: Vec::new(),
+            cases: Vec::new(),
+        };
+        let mut found = Vec::new();
+        walk(&root.join(dir), "", &mut found);
+        for (path, rel) in found {
+            let name = format!("{dir}/{rel}");
+            if rel.ends_with(CASES) {
+                match fs::read_to_string(&path) {
+                    Ok(text) => files.cases.push(Cases { name, rel, text }),
+                    Err(e) => problems.push(format!("{name}: {e}")),
+                }
+            } else if rel.ends_with(".json") {
+                match parse(&path) {
+                    Ok(value) if rel.ends_with(EXAMPLE) => {
+                        files.examples.push(Doc { name, rel, value })
+                    }
+                    Ok(value) => files.schemas.push(Doc { name, rel, value }),
+                    Err(e) => problems.push(format!("{name}: not readable JSON: {e}")),
+                }
+            }
         }
+        files
+    }
+
+    pub fn schema_of(&self, rel: &str, suffix: &str) -> Option<usize> {
+        let want = format!("{}.json", rel.strip_suffix(suffix)?);
+        self.schemas.iter().position(|s| s.rel == want)
+    }
+
+    pub fn example_of(&self, cases: &Cases) -> Option<&Doc> {
+        let want = format!("{}{EXAMPLE}", cases.rel.strip_suffix(CASES)?);
+        self.examples.iter().find(|e| e.rel == want)
     }
 }

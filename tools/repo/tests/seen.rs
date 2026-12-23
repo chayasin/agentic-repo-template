@@ -24,7 +24,7 @@ fn with_records() -> tempfile::TempDir {
     write(root, "records/tasks/later.md", "# L\n\nIntro.\n");
     write(
         root,
-        "records/tasks/d-1-first.md",
+        "records/tasks/d/0-999/0-99/d-1-first.md",
         "---\nid: \"D-1\"\nmilestone: \"M1\"\nstate: \"open\"\ntitle: \"First\"\nresult: [\"docs/later.md\"]\nnext: 1\n---\n# D-1 — First\n",
     );
     write(root, "docs/status.md", "# Status\n\nIntro.\n");

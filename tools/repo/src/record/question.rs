@@ -26,13 +26,13 @@ fn folder(ctx: &Ctx) -> String {
 
 fn known(ctx: &Ctx) -> Result<Vec<Known>, String> {
     let dir = folder(ctx);
-    let files = filing::files_under(&ctx.root, &dir, &filing::QUESTION);
+    let files = filing::files_under(&ctx.root, &dir);
     files
         .into_iter()
         .map(|file| {
             let read = header::read(&text::read(&ctx.root, &format!("{dir}/{file}"))?);
             Ok(Known {
-                number: filing::question_number(&file).unwrap_or(0),
+                number: filing::number(&file).unwrap_or(0),
                 id: header::get(&read.fields, "id"),
                 state: header::get(&read.fields, "state"),
                 file,
@@ -72,29 +72,39 @@ pub fn check_body(body: &str) -> Result<(), String> {
 pub fn add(ctx: &Ctx, title: &str, body: &str, date: &str) -> Result<Written, String> {
     let slug = text::slug_of(title, ctx.settings.filing.max_slug)?;
     let next = known(ctx)?.iter().map(|q| q.number).max().unwrap_or(0) + 1;
-    let dir = filing::question_dir(&ctx.settings.filing, next);
-    let path = format!("{}/{dir}/q-{next}-{slug}.md", folder(ctx));
+    let id = format!("question-{next}");
+    let name = format!("{id}-{slug}.md");
+    let path = filing::path_for(&ctx.root, &ctx.settings.filing, &folder(ctx), (date, &name));
     let fields: Fields = vec![
-        ("id".into(), header::text(&format!("Q-{next}"))),
+        ("id".into(), header::text(&id)),
         ("title".into(), header::text(title)),
         ("state".into(), header::text("open")),
         ("asked".into(), header::text(date)),
     ];
-    let body = format!("# Q-{next} — {title}\n\n{}\n", body.trim());
+    let body = format!("# {id} — {title}\n\n{}\n", body.trim());
     text::create(&ctx.root, &path, &header::with_header(&fields, &body))?;
     Ok(Written {
         path,
-        message: format!("Q-{next} asked"),
+        message: format!("{id} asked"),
         note: String::new(),
     })
 }
 
+fn find_one<'a>(ctx: &Ctx, all: &'a [Known], id: &str) -> Result<&'a Known, String> {
+    let ids = crate::ids::Ids::new(&ctx.settings, &ctx.root);
+    let at = ids.pick(id, all, |q| (q.id.as_str(), ""))?;
+    at.map(|i| &all[i])
+        .ok_or_else(|| format!("no question {id}"))
+}
+
+pub fn stored_id(ctx: &Ctx, id: &str) -> Result<String, String> {
+    let all = known(ctx)?;
+    Ok(find_one(ctx, &all, id).map_or_else(|_| id.to_owned(), |q| q.id.clone()))
+}
+
 fn open_one(ctx: &Ctx, id: &str, request: &str) -> Result<String, String> {
     let all = known(ctx)?;
-    let question = all
-        .iter()
-        .find(|q| q.id == id)
-        .ok_or_else(|| format!("no question {id}"))?;
+    let question = find_one(ctx, &all, id)?;
     if question.state != "open" {
         return Err(format!("{id} is not open; it is {}", question.state));
     }

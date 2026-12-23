@@ -37,9 +37,22 @@ pub fn command(session: &crate::Session, args: &[String]) -> Result<bool, String
     let folder = ctx.place(|p| &p.tasks);
     let max = session.settings.tasks.max_builders;
     for t in ready(&all, max, wanted) {
-        println!("{}  {}  {folder}/{}", t.id, t.title, t.file);
+        let step = first_step(root, &session.settings, t);
+        println!("{}  {}  {folder}/{}{step}", t.id, t.title, t.file);
     }
     Ok(true)
+}
+
+fn first_step(root: &Path, settings: &crate::settings::Settings, task: &Task) -> String {
+    let kind = crate::workkinds::of_task(settings, &task.kind, &task.id);
+    match crate::workkinds::find(root, settings, &kind) {
+        Ok(found) => found
+            .steps
+            .first()
+            .map(|s| format!("  next: {}, {}", s.role, s.gate))
+            .unwrap_or_default(),
+        Err(why) => format!("  next: unknown, {why}"),
+    }
 }
 
 #[cfg(test)]
@@ -50,7 +63,7 @@ mod tests {
 
     fn made(id: &str, state: &str, next: &str, blocked: &[&str]) -> Task {
         let file = format!("{}-x.md", id.to_lowercase());
-        let rec = named(&format!("records/tasks/{file}"))
+        let rec = named(&format!("records/tasks/2026/12/{file}"))
             .with("id", id)
             .with("state", state)
             .with("title", "T")

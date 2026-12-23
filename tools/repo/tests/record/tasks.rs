@@ -6,11 +6,13 @@ fn a_task_is_opened_and_closed_each_in_its_own_commit() {
     let dir = records();
     let root = dir.path();
     let out = ok(root, &["task", "M1", "Sketch it"]);
-    let path = "records/tasks/d/0-999/0-99/d-2-sketch-it.md";
+    let path = &dated("records/tasks", "feat-2-sketch-it.md");
     assert!(out.starts_with(&format!("wrote {path}; write what it needs")));
-    assert_eq!(subject(root), "records: D-2 opened");
+    assert_eq!(subject(root), "records: feat-2 opened");
     let file = fs::read_to_string(root.join(path)).expect("read");
-    assert!(file.starts_with("---\nid: \"D-2\"\nmilestone: \"M1\"\nstate: \"open\"\ntitle: \"Sketch it\"\nresult: \"\"\nfrom: []\nblocked_by: []\n---\n# D-2 — Sketch it\n"));
+    let head = "---\nid: \"feat-2\"\nkind: \"feat\"\nmilestone: \"M1\"\nstate: \"open\"\ntitle: \"Sketch it\"\nresult: \"\"\nfrom: []\nblocked_by: []\nopened: \"20";
+    assert!(file.starts_with(head), "{file}");
+    assert!(file.contains("\"\n---\n# feat-2 — Sketch it\n"), "{file}");
 }
 
 #[test]
@@ -19,7 +21,8 @@ fn a_task_is_closed_with_its_date_and_result_and_the_lists_follow() {
     let root = dir.path();
     ok(root, &["done", "D-1", "the screens "]);
     assert_eq!(subject(root), "records: D-1 done");
-    let closed = fs::read_to_string(root.join("records/tasks/d-1-first.md")).expect("read");
+    let closed =
+        fs::read_to_string(root.join("records/tasks/d/0-999/0-99/d-1-first.md")).expect("read");
     assert!(closed.contains("state: \"done\""), "{closed}");
     assert!(!closed.contains("next:"), "{closed}");
     assert!(closed.contains("\ndone: \""), "{closed}");
@@ -28,7 +31,10 @@ fn a_task_is_closed_with_its_date_and_result_and_the_lists_follow() {
     let found = files_in(&root.join("records/tasks/done"));
     let page = found.iter().find(|p| !p.ends_with("README.md"));
     let done = fs::read_to_string(page.expect("a day list")).expect("list");
-    assert!(done.contains("[D-1](../../../d-1-first.md)"), "{done}");
+    assert!(
+        done.contains("[D-1](../../../d/0-999/0-99/d-1-first.md)"),
+        "{done}"
+    );
     assert!(fails(root, &["done", "D-1", "again"]).contains("D-1 is already done"));
 }
 
@@ -36,7 +42,7 @@ fn a_task_is_closed_with_its_date_and_result_and_the_lists_follow() {
 fn a_task_with_no_milestone_no_title_letters_or_a_missing_id_is_refused() {
     let dir = records();
     let root = dir.path();
-    assert!(fails(root, &["done", "D-9", "x"]).contains("no task D-9"));
+    assert!(fails(root, &["done", "feat-9", "x"]).contains("no task feat-9"));
     assert!(fails(root, &["task", "M9", "x"]).contains("no milestone M9"));
     assert!(fails(root, &["task", "M1", "ไหม"]).contains("at least one letter"));
     assert_eq!(git(root, &["status", "--porcelain"]), "");
@@ -56,7 +62,7 @@ fn a_failing_commit_is_rolled_back_and_the_next_command_works() {
     assert_eq!(subject(root), "base");
     fs::remove_file(&hook).expect("remove");
     ok(root, &["task", "M1", "After"]);
-    assert_eq!(subject(root), "records: D-2 opened");
+    assert_eq!(subject(root), "records: feat-2 opened");
 }
 
 fn add_file(root: &std::path::Path, path: &str) {
@@ -66,7 +72,7 @@ fn add_file(root: &std::path::Path, path: &str) {
 }
 
 #[test]
-fn a_task_takes_its_group_and_every_blocker() {
+fn a_task_takes_its_parent_and_every_blocker() {
     let dir = records();
     let root = dir.path();
     ok(
@@ -75,21 +81,21 @@ fn a_task_takes_its_group_and_every_blocker() {
             "task",
             "M1",
             "Second",
-            "--group",
-            "Close",
+            "--parent",
+            "D-1",
             "--blocked-by",
             "D-1",
         ],
     );
     let file =
-        fs::read_to_string(root.join("records/tasks/d/0-999/0-99/d-2-second.md")).expect("read");
+        fs::read_to_string(root.join(dated("records/tasks", "feat-2-second.md"))).expect("read");
     assert!(
         file.contains("blocked_by: [\"D-1\"]")
             || file.contains("blocked_by:\n- D-1")
             || file.contains("blocked_by:\n- \"D-1\""),
         "{file}"
     );
-    assert!(file.contains("group: \"Close\""), "{file}");
+    assert!(file.contains("parent: \"D-1\""), "{file}");
     ok(
         root,
         &[
@@ -99,22 +105,22 @@ fn a_task_takes_its_group_and_every_blocker() {
             "--blocked-by",
             "D-1",
             "--blocked-by",
-            "D-2",
+            "feat-2",
         ],
     );
     let third =
-        fs::read_to_string(root.join("records/tasks/d/0-999/0-99/d-3-third.md")).expect("read");
-    assert!(third.contains("D-1") && third.contains("D-2"), "{third}");
+        fs::read_to_string(root.join(dated("records/tasks", "feat-3-third.md"))).expect("read");
+    assert!(third.contains("D-1") && third.contains("feat-2"), "{third}");
 }
 
 #[test]
-fn an_unknown_group_blocker_or_flag_is_refused_and_nothing_is_written() {
+fn an_unknown_parent_blocker_or_flag_is_refused_and_nothing_is_written() {
     let dir = records();
     let root = dir.path();
-    assert!(fails(root, &["task", "M1", "x", "--group", "Nope"]).contains("no group"));
-    assert!(fails(root, &["task", "M1", "x", "--blocked-by", "D-9"]).contains("no task D-9"));
+    assert!(fails(root, &["task", "M1", "x", "--parent", "feat-9"]).contains("no task feat-9"));
+    assert!(fails(root, &["task", "M1", "x", "--blocked-by", "feat-9"]).contains("no task feat-9"));
     assert!(fails(root, &["task", "M1", "x", "--colour", "red"]).contains("unknown flag --colour"));
-    assert!(fails(root, &["task", "M1", "x", "--group"]).contains("needs a value"));
+    assert!(fails(root, &["task", "M1", "x", "--parent"]).contains("needs a value"));
     assert!(fails(root, &["want", "x", "R-1", "--for", "RQ-1"]).contains("unknown flag --for"));
     assert!(fails(root, &["done", "D-1", "r", "--force"]).contains("unknown flag --force"));
     assert!(fails(root, &["reqs", "--colour", "x"]).contains("unknown flag --colour"));
@@ -140,7 +146,8 @@ fn every_existing_path_after_the_semicolon_is_recorded_and_a_missing_one_is_repo
         said.contains("not recorded in result: docs/gone.md (missing on main)"),
         "{said}"
     );
-    let closed = fs::read_to_string(root.join("records/tasks/d-1-first.md")).expect("read");
+    let closed =
+        fs::read_to_string(root.join("records/tasks/d/0-999/0-99/d-1-first.md")).expect("read");
     assert!(closed.contains("docs/one.md"), "{closed}");
     assert!(closed.contains("tools/repo/tests/"), "{closed}");
     let header = closed.split("---").nth(1).expect("header");
@@ -153,12 +160,14 @@ fn a_result_with_no_paths_leaves_the_result_empty() {
     let root = dir.path();
     let said = ok(root, &["done", "D-1", "Nothing to point at"]);
     assert!(!said.contains("missing"), "{said}");
-    let closed = fs::read_to_string(root.join("records/tasks/d-1-first.md")).expect("read");
+    let closed =
+        fs::read_to_string(root.join("records/tasks/d/0-999/0-99/d-1-first.md")).expect("read");
     assert!(closed.contains("result: \"\""), "{closed}");
 }
 
 fn header_of(root: &std::path::Path) -> String {
-    let closed = fs::read_to_string(root.join("records/tasks/d-1-first.md")).expect("read");
+    let closed =
+        fs::read_to_string(root.join("records/tasks/d/0-999/0-99/d-1-first.md")).expect("read");
     closed.split("---").nth(1).expect("header").to_owned()
 }
 
@@ -242,7 +251,7 @@ fn an_existing_result_is_kept_and_not_duplicated() {
         let root = dir.path();
         add_file(root, "docs/a.md");
         add_file(root, "docs/b.md");
-        let file = root.join("records/tasks/d-1-first.md");
+        let file = root.join("records/tasks/d/0-999/0-99/d-1-first.md");
         let text = fs::read_to_string(&file)
             .expect("read")
             .replace("result: \"\"", old);
@@ -265,5 +274,72 @@ fn the_flush_flag_does_not_bypass_the_flag_check() {
     let dir = records();
     let root = dir.path();
     assert!(fails(root, &["done", "D-1", "r", "--flush"]).contains("unknown flag --flush"));
+    assert_eq!(subject(root), "base");
+}
+
+fn commits(root: &std::path::Path) -> usize {
+    git(root, &["rev-list", "--count", "HEAD"])
+        .parse()
+        .expect("count")
+}
+
+#[test]
+fn a_task_opened_with_its_brief_and_claimed_is_one_commit() {
+    let dir = records();
+    let root = dir.path();
+    let before = commits(root);
+    let out = run(
+        root,
+        &["task", "M1", "Sketch it", "--body", "--claim"],
+        Some("What it needs.\n\nWhere it goes: docs/.\n"),
+    );
+    assert!(out.status.success(), "{}", text(&out.stderr));
+    assert!(!text(&out.stdout).contains("write what it needs"));
+    assert_eq!(commits(root), before + 1);
+    assert_eq!(subject(root), "records: feat-2 opened and claimed");
+    assert_eq!(git(root, &["status", "--porcelain"]), "");
+    let file =
+        fs::read_to_string(root.join(dated("records/tasks", "feat-2-sketch-it.md"))).expect("read");
+    assert!(file.contains("state: \"claimed\""), "{file}");
+    assert!(
+        file.ends_with("# feat-2 — Sketch it\n\nWhat it needs.\n\nWhere it goes: docs/.\n"),
+        "{file}"
+    );
+}
+
+#[test]
+fn a_small_task_opened_and_done_in_one_commit_takes_its_result() {
+    let dir = records();
+    let root = dir.path();
+    let before = commits(root);
+    ok(
+        root,
+        &["task", "M1", "Fix a typo", "--done", "docs/a.md fixed"],
+    );
+    assert_eq!(commits(root), before + 1);
+    assert_eq!(subject(root), "records: feat-2 opened and done");
+    let file = fs::read_to_string(root.join(dated("records/tasks", "feat-2-fix-a-typo.md")))
+        .expect("read");
+    assert!(file.contains("state: \"done\""), "{file}");
+    assert!(file.ends_with(": docs/a.md fixed\n"), "{file}");
+    assert_eq!(git(root, &["status", "--porcelain"]), "");
+}
+
+#[test]
+fn claim_and_done_together_an_empty_body_or_an_empty_result_are_refused_and_nothing_is_left() {
+    let dir = records();
+    let root = dir.path();
+    let both = fails(root, &["task", "M1", "x", "--claim", "--done", "y"]);
+    assert!(both.contains("not both"), "{both}");
+    let empty = run(root, &["task", "M1", "x", "--body"], Some("  \n"));
+    assert!(!empty.status.success());
+    assert!(
+        text(&empty.stderr).contains("empty"),
+        "{}",
+        text(&empty.stderr)
+    );
+    let blank = fails(root, &["task", "M1", "x", "--done", " "]);
+    assert!(blank.contains("rolled back"), "{blank}");
+    assert_eq!(git(root, &["status", "--porcelain", "-uall"]), "");
     assert_eq!(subject(root), "base");
 }

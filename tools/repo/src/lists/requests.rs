@@ -1,6 +1,7 @@
 use super::calendar::{Entry, Spec, lists as calendar};
 use super::records::{Rec, load};
 use super::{Ctx, Lists};
+use crate::filing;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -10,11 +11,10 @@ static FILE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^\d{4}-\d{2}-\d{2}-\d+-.+\.md$").expect("re"));
 
 fn entry(folder: &str, rec: &Rec) -> Option<Entry> {
-    let file = rec.file();
-    let date = file.get(..10)?;
-    let want = format!("{folder}/{}/{}/{file}", &date[..4], &date[5..7]);
-    (FILE.is_match(file) && rec.path == want).then(|| Entry {
-        file: file.into(),
+    let date = rec.file().get(..10)?;
+    let rel = filing::filed_rel(folder, date, &rec.path)?;
+    FILE.is_match(rec.file()).then(|| Entry {
+        file: rel,
         date: date.into(),
         line: rec.text("first"),
         messages: Some(usize::try_from(rec.number("messages")).unwrap_or(0)),
@@ -31,6 +31,7 @@ pub fn lists(ctx: &Ctx) -> rusqlite::Result<Lists> {
         folder,
         title: "Requests",
         line_head: "First line",
+        noun: "session",
         note: NOTE,
     };
     Ok(calendar(ctx, &spec, &all))

@@ -1,6 +1,7 @@
 use super::changes::Changes;
 use super::land::{branch_of, onto_of};
 use super::{Ctx, git};
+use crate::adapt::verdict::{self, Counts};
 
 const REF: &str = "review";
 
@@ -10,7 +11,21 @@ fn head(ctx: &Ctx, name: &str) -> Result<String, String> {
 
 fn verdict_of(ctx: &Ctx, commit: &str) -> String {
     let note = git::text(&ctx.root, &["notes", "--ref", REF, "show", commit]);
-    note.lines().next().unwrap_or("").to_owned()
+    verdict::first_word(&note).to_owned()
+}
+
+fn full_check(ctx: &Ctx, name: &str) -> Result<(), String> {
+    super::land::with_tree(ctx, name, |path| {
+        if !git::is_clean(path) {
+            return Err(format!(
+                "{name} has uncommitted changes in {}; commit them, then review",
+                path.display()
+            ));
+        }
+        super::just_check(path, &[]).map_err(|out| {
+            format!("{name} fails just check, and this profile approves a green one only\n{out}")
+        })
+    })
 }
 
 pub fn review(ctx: &Ctx, id: &str, verdict: &str, notes: &str) -> Result<String, String> {
@@ -21,13 +36,43 @@ pub fn review(ctx: &Ctx, id: &str, verdict: &str, notes: &str) -> Result<String,
     }
     let (name, _) = branch_of(ctx, id)?;
     let commit = head(ctx, &name)?;
-    let note = format!("{verdict}\n{notes}");
+    let profile = super::flow::profile_on(ctx, &name)?;
+    let counts = counted(ctx, id, &commit, notes)?;
+    if verdict == "changes" && counts.round > profile.review_rounds {
+        return Err(format!(
+            "{} has had {} reviews, the most this profile allows (reviewRounds {}); past it only approve is written: the coordinator asks the owner or splits the task",
+            counts.task,
+            counts.round - 1,
+            profile.review_rounds
+        ));
+    }
+    if let Some(why) = verdict::problem(verdict, &counts) {
+        return Err(why);
+    }
+    if verdict == "approve" && profile.full_check_before_review {
+        full_check(ctx, &name)?;
+    }
+    let first = verdict::line(verdict, &counts);
+    let note = format!("{first}\n{notes}");
     git::run(
         &ctx.root,
         &["notes", "--ref", REF, "add", "-f", "-m", &note, &commit],
     )?;
     let short = &commit[..commit.len().min(7)];
-    Ok(format!("{name} at {short}: {verdict}"))
+    Ok(format!("{name} at {short}: {first}"))
+}
+
+fn counted(ctx: &Ctx, id: &str, commit: &str, notes: &str) -> Result<Counts, String> {
+    let task = super::lookup::task_id(ctx, id)?;
+    let (must, should) = verdict::findings(notes);
+    let round = crate::adapt::last_round(&ctx.root, &task, commit) + 1;
+    Ok(Counts {
+        task,
+        round,
+        must,
+        should,
+        carried_from: None,
+    })
 }
 
 fn own_commits(ctx: &Ctx, name: &str, commit: &str) -> Vec<String> {
@@ -96,7 +141,8 @@ pub fn reapprove(ctx: &Ctx, id: &str, why: &str) -> Result<String, String> {
     let own = own_commits(ctx, &name, &commit);
     let (old, note) = earlier_approval(&changes, &own, &commit, &base).ok_or_else(refused)?;
     let carried = format!(
-        "{note}\nreapproved at {}, from {}: {why}",
+        "{}\nreapproved at {}, from {}: {why}",
+        verdict::carry(note.trim_end(), &old),
         &commit[..7],
         &old[..7]
     );
@@ -117,8 +163,16 @@ pub(super) fn approved(ctx: &Ctx, name: &str) -> bool {
 
 pub fn carry_approval(tree: &std::path::Path, before: &str) {
     let after = git::text(tree, &["rev-parse", "HEAD"]);
-    if after != before {
-        git::ok(tree, &["notes", "--ref", REF, "copy", "-f", before, &after]);
+    if after == before {
+        return;
+    }
+    let note = git::text(tree, &["notes", "--ref", REF, "show", before]);
+    if !note.is_empty() {
+        let carried = verdict::carry(&note, before);
+        git::ok(
+            tree,
+            &["notes", "--ref", REF, "add", "-f", "-m", &carried, &after],
+        );
     }
 }
 

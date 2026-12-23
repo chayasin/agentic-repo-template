@@ -1,20 +1,29 @@
+mod adrindex;
 mod adrs;
+mod areas;
 mod board;
 mod calendar;
 mod done;
+mod force;
+mod history;
+mod lessons;
 mod links;
 mod milestones;
 mod orphans;
 mod pages;
+mod pocs;
+pub mod progress;
 mod questions;
 mod ranges;
 mod ready;
 mod records;
 mod requests;
 mod requirements;
+mod roles;
 mod run;
 mod seen;
 mod sessions;
+mod standing;
 mod status;
 mod tasks;
 mod text;
@@ -29,6 +38,8 @@ pub struct Ctx<'a> {
 
 pub use ready::command as next;
 pub use run::stale;
+pub use standing::{ranked, standings};
+pub use text::is_generated;
 pub type Lists = Vec<(String, String)>;
 type Maker = fn(&Ctx) -> rusqlite::Result<Lists>;
 
@@ -57,7 +68,7 @@ pub struct Group {
     pub results: bool,
 }
 
-pub fn groups(ctx: &Ctx) -> Vec<Group> {
+fn record_groups(ctx: &Ctx) -> Vec<Group> {
     let places = &ctx.repo.settings.places;
     let readme = |folder: &String| ctx.has(&format!("{}/README.md", bare(folder)));
     let watch = |all: &[&String]| all.iter().map(|p| bare(p).to_owned()).collect();
@@ -100,6 +111,19 @@ pub fn groups(ctx: &Ctx) -> Vec<Group> {
     found
 }
 
+pub fn groups(ctx: &Ctx) -> Vec<Group> {
+    let mut found = record_groups(ctx);
+    let areas = bare(ctx.repo.settings.places.areas_folder()).to_owned();
+    if let Some(adrs) = found.iter_mut().find(|g| g.name == "adrs") {
+        adrs.watch.push(areas);
+    }
+    found.extend(roles::group(ctx));
+    found.extend(areas::group(ctx));
+    found.extend(pocs::group(ctx));
+    found.extend(history::group(ctx));
+    found
+}
+
 impl Group {
     pub fn lists(&self, ctx: &Ctx) -> rusqlite::Result<Lists> {
         (self.make)(ctx)
@@ -110,7 +134,7 @@ pub fn rewrite(root: &Path, under: &str) -> Result<usize, String> {
     let session = crate::refresh(root)?;
     let repo = Repo::new(&session.db, &session.settings, &session.tree, root);
     let ctx = Ctx { repo: &repo, root };
-    run::write(&ctx, under).map_err(|e| e.to_string())
+    run::write(&ctx, under, &|_| false).map_err(|e| e.to_string())
 }
 
 pub fn generated(root: &Path) -> Result<std::collections::HashSet<String>, String> {
@@ -136,7 +160,8 @@ pub fn command(session: &crate::Session) -> Result<bool, String> {
         repo: &repo,
         root: Path::new("."),
     };
-    let written = run::write(&ctx, "").map_err(|e| e.to_string())?;
+    let left = crate::check::branch::records_left_to_main(&repo);
+    let written = run::write(&ctx, "", &left).map_err(|e| e.to_string())?;
     println!("wrote {written} lists");
     Ok(true)
 }

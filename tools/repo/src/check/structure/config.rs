@@ -8,6 +8,8 @@ pub struct Lengths {
     pub aim: usize,
     pub limit: usize,
     pub now_aim: usize,
+    #[serde(default)]
+    pub always_loaded: Option<Vec<String>>,
 }
 
 #[derive(Deserialize)]
@@ -108,4 +110,6 @@ pub struct Structure {
     pub retired_words: Retired,
     pub imports: Imports,
     pub exceptions: Exceptions,
+    #[serde(default)]
+    pub models: Option<Names>,
 }

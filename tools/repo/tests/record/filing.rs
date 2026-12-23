@@ -15,28 +15,12 @@ fn commit(root: &Path) {
     git(root, &["commit", "-q", "-m", "more"]);
 }
 
-fn set_flat(root: &Path, flat: bool) {
-    let path = root.join("docs/conventions/settings.yaml");
-    let text = fs::read_to_string(&path).expect("s");
-    let mut lines: Vec<String> = text
-        .lines()
-        .filter(|l| !l.starts_with("  flat:"))
-        .map(str::to_owned)
-        .collect();
-    let at = lines
-        .iter()
-        .position(|l| l.starts_with("  pageLines:"))
-        .expect("at");
-    lines.insert(at + 1, format!("  flat: {flat}"));
-    fs::write(path, lines.join("\n") + "\n").expect("w");
-}
-
 fn check(root: &Path) -> String {
     repo(root, &["check"]).1
 }
 
 #[test]
-fn the_next_id_counts_every_range_and_the_new_file_goes_in_its_own() {
+fn the_next_id_counts_the_old_range_folders_and_the_new_file_goes_by_its_date() {
     let dir = records();
     let root = dir.path();
     write(
@@ -47,7 +31,7 @@ fn the_next_id_counts_every_range_and_the_new_file_goes_in_its_own() {
     commit(root);
     let out = ok(root, &["task", "M1", "After"]);
     assert!(
-        out.contains("records/tasks/d/0-999/100-199/d-151-after.md"),
+        out.contains(&dated("records/tasks", "feat-151-after.md")),
         "{out}"
     );
     write(
@@ -58,28 +42,38 @@ fn the_next_id_counts_every_range_and_the_new_file_goes_in_its_own() {
     commit(root);
     let out = ok(root, &["task", "M2", "Next"]);
     assert!(
-        out.contains("records/tasks/b/1000-1999/1200-1299/b-1235-next.md"),
+        out.contains(&dated("records/tasks", "feat-1235-next.md")),
         "{out}"
+    );
+    assert!(
+        root.join("records/tasks/d/0-999/100-199/d-150-far.md")
+            .exists()
     );
 }
 
 #[test]
-fn done_finds_a_task_in_its_range_folder_and_the_range_map_lists_it() {
+fn done_finds_a_task_by_its_date_folder_and_the_maps_list_it() {
     let dir = records();
     let root = dir.path();
     ok(root, &["task", "M1", "Deep"]);
-    ok(root, &["done", "D-2", "finished"]);
-    let map = fs::read_to_string(root.join("records/tasks/d/0-999/0-99/README.md")).expect("map");
-    assert!(map.contains("- [D-2](d-2-deep.md) done — Deep"), "{map}");
-    let letter = fs::read_to_string(root.join("records/tasks/d/README.md")).expect("map");
+    ok(root, &["done", "feat-2", "finished"]);
+    let path = dated("records/tasks", "feat-2-deep.md");
+    let (month, _) = path.rsplit_once('/').expect("month");
+    let map = fs::read_to_string(root.join(format!("{month}/README.md"))).expect("map");
     assert!(
-        letter.contains("- [0-999/](0-999/README.md) — 1 tasks"),
-        "{letter}"
+        map.contains("- [feat-2](feat-2-deep.md) done — Deep"),
+        "{map}"
+    );
+    let board = fs::read_to_string(root.join("records/tasks/README.md")).expect("board");
+    let year = &month["records/tasks/".len()..][..4];
+    assert!(
+        board.contains(&format!("- [{year}/]({year}/README.md) — 1 tasks")),
+        "{board}"
     );
 }
 
 #[test]
-fn a_question_is_filed_by_range_with_its_answer_in_a_month_page() {
+fn a_question_is_filed_by_its_date_with_its_answer_in_a_month_page() {
     let dir = records();
     let root = dir.path();
     asked(root, "Which?");
@@ -88,38 +82,82 @@ fn a_question_is_filed_by_range_with_its_answer_in_a_month_page() {
     let date = request.rsplit('/').next().expect("n")[..10].to_owned();
     let name = format!("R-{}-1", date.replace('-', ""));
     let name = name.as_str();
-    ok(root, &["answer", "Q-1", name, "Blue", "D-1"]);
+    ok(root, &["answer", "question-1", name, "Blue", "D-1"]);
     let readme = fs::read_to_string(root.join("records/questions/README.md")).expect("readme");
     assert!(readme.contains("— 1 answered"), "{readme}");
-    assert!(readme.contains("- [0-999/](0-999/README.md)"), "{readme}");
-    let map = fs::read_to_string(root.join("records/questions/0-999/README.md")).expect("map");
+    let year = &date[..4];
     assert!(
-        map.contains("- [0-99/](0-99/README.md) — 1 questions"),
-        "{map}"
+        readme.contains(&format!("- [{year}/]({year}/README.md)")),
+        "{readme}"
     );
+    let path = dated("records/questions", "question-1-which.md");
+    let (month, _) = path.rsplit_once('/').expect("month");
+    let map = fs::read_to_string(root.join(format!("{month}/README.md"))).expect("map");
+    assert!(map.contains("(question-1-which.md)"), "{map}");
+}
+
+fn dated_task(id: &str, opened: &str) -> String {
+    task_text(id, "M1").replace(
+        "blocked_by: []\n",
+        &format!("blocked_by: []\nopened: \"{opened}\"\n"),
+    )
 }
 
 #[test]
-fn a_file_outside_its_id_folder_fails_s3_unless_flat_is_allowed() {
+fn a_record_filed_under_another_month_than_it_opened_fails_s3() {
     let dir = records();
     let root = dir.path();
     write(
         root,
-        "records/tasks/d/0-999/100-199/d-5-wrong.md",
-        &task_text("D-5", "M1"),
+        "records/tasks/2026/11/d-5-wrong.md",
+        &dated_task("D-5", "2026-12-01"),
     );
-    set_flat(root, true);
+    write(
+        root,
+        "records/tasks/2026/12/d-6-right.md",
+        &dated_task("D-6", "2026-12-01"),
+    );
+    write(
+        root,
+        "records/tasks/2026/12/01/d-7-day.md",
+        &dated_task("D-7", "2026-12-01"),
+    );
     let out = check(root);
     assert!(
-        out.contains(
-            "d-5-wrong.md  S-3  filed by its ID: it belongs in records/tasks/d/0-999/0-99/"
-        ),
+        out.contains("d-5-wrong.md  S-3  filed by the day it opened: its opened is not in 2026-11"),
         "{out}"
     );
+    assert!(!out.contains("d-6-right.md  S-3"), "{out}");
+    assert!(!out.contains("d-7-day.md  S-3"), "{out}");
     assert!(!out.contains("d-1-first.md  S-3"), "{out}");
-    assert!(!out.contains("d-1-first.md  S-3"), "{out}");
-    set_flat(root, false);
-    assert!(check(root).contains("d-1-first.md  S-3  filed by its ID"));
+}
+
+#[test]
+fn a_month_at_the_limit_files_the_next_task_in_a_day_folder() {
+    let dir = records();
+    let root = dir.path();
+    let settings = fs::read_to_string(root.join("docs/conventions/settings.yaml")).expect("s");
+    write(
+        root,
+        "docs/conventions/settings.yaml",
+        &settings.replace("maxEntries: 200", "maxEntries: 5"),
+    );
+    let month = dated("records/tasks", "x").replace("/x", "");
+    for n in 20..24 {
+        write(
+            root,
+            &format!("{month}/d-{n}-t.md"),
+            &task_text(&format!("D-{n}"), "M1"),
+        );
+    }
+    commit(root);
+    let out = ok(root, &["task", "M1", "Late"]);
+    let day = &out["wrote ".len()..out.find(';').expect("end")];
+    assert!(
+        day.starts_with(&format!("{month}/")) && day.matches('/').count() == 5,
+        "{day}"
+    );
+    assert!(root.join(day).exists());
 }
 
 #[test]
@@ -211,64 +249,6 @@ fn a_long_milestone_list_splits_into_pages_and_comes_back_when_it_shrinks() {
     );
 }
 
-fn flat_repo() -> tempfile::TempDir {
-    let dir = records();
-    let root = dir.path();
-    set_flat(root, true);
-    write(
-        root,
-        "docs/guide.md",
-        "# G\n\nSee [d](../records/tasks/d-1-first.md).\n",
-    );
-    let closed =
-        task_text("D-3", "M1").replace("state: \"open\"", "state: \"done\"\ndone: \"2026-11-30\"");
-    write(root, "records/tasks/d-3-closed.md", &closed);
-    let question = "---\nid: \"Q-9\"\ntitle: \"Flat\"\nstate: \"open\"\nasked: \"2026-11-30\"\n---\n# Q-9 — Flat\n\n## Now\n\nn\n\n## Choices\n\nc\n\n## Recommendation\n\nr\n";
-    write(root, "records/questions/q-9-flat.md", question);
-    commit(root);
-    dir
-}
-
-#[test]
-fn file_by_id_dry_run_names_each_move_and_changes_nothing() {
-    let dir = flat_repo();
-    let root = dir.path();
-    let dry = ok(root, &["file-by-id", "--dry-run"]);
-    for want in [
-        "records/tasks/d-1-first.md -> records/tasks/d/0-999/0-99/d-1-first.md",
-        "records/tasks/done.md -> records/tasks/done/README.md",
-        "records/questions/q-9-flat.md -> records/questions/0-999/0-99/q-9-flat.md",
-    ] {
-        assert!(dry.contains(want), "{dry}");
-    }
-    assert!(root.join("records/tasks/d-1-first.md").exists());
-    assert_eq!(git(root, &["status", "--porcelain"]), "");
-}
-
-#[test]
-fn file_by_id_moves_flat_records_rewrites_links_and_leaves_a_passing_check() {
-    let dir = flat_repo();
-    let root = dir.path();
-    ok(root, &["file-by-id"]);
-    assert!(
-        root.join("records/tasks/d/0-999/0-99/d-1-first.md")
-            .exists()
-    );
-    assert!(root.join("records/tasks/done/README.md").exists());
-    let guide = fs::read_to_string(root.join("docs/guide.md")).expect("guide");
-    assert!(
-        guide.contains("(../records/tasks/d/0-999/0-99/d-1-first.md)"),
-        "{guide}"
-    );
-    let after = fs::read_to_string(root.join("docs/conventions/settings.yaml")).expect("s");
-    assert!(!after.contains("flat:"), "{after}");
-    assert!(!ok(root, &["file-by-id", "--dry-run"]).contains("->"));
-    git(root, &["commit", "-q", "-m", "moved"]);
-    let out = check(root);
-    let ours = |l: &&str| l.contains("records/tasks/") || l.contains("records/questions/");
-    assert!(!out.lines().any(|l| ours(&l)), "{out}");
-}
-
 #[test]
 fn an_answer_with_a_link_is_rebased_into_the_month_page() {
     let dir = records();
@@ -285,7 +265,7 @@ fn an_answer_with_a_link_is_rebased_into_the_month_page() {
         root,
         &[
             "answer",
-            "Q-1",
+            "question-1",
             name,
             "See [g](../../../../docs/guide.md)",
             "[t](../../../tasks/README.md)",
@@ -311,7 +291,7 @@ fn a_hand_made_sibling_stays_and_an_emptied_day_page_goes() {
     let dir = records();
     let root = dir.path();
     ok(root, &["task", "M1", "Soon"]);
-    ok(root, &["done", "D-2", "r"]);
+    ok(root, &["done", "feat-2", "r"]);
     let day = crate::support::files_in(&root.join("records/tasks/done"));
     assert!(day.iter().any(|p| p.to_string_lossy().ends_with(".md")));
     write(
@@ -319,7 +299,7 @@ fn a_hand_made_sibling_stays_and_an_emptied_day_page_goes() {
         "records/tasks/m1-design-notes.md",
         "# Mine\n\nHand made.\n",
     );
-    let path = root.join("records/tasks/d/0-999/0-99/d-2-soon.md");
+    let path = root.join(dated("records/tasks", "feat-2-soon.md"));
     let text = fs::read_to_string(&path).expect("t");
     let year = text
         .split("done: \"")
@@ -345,7 +325,7 @@ fn an_open_questions_links_are_rebased_into_the_readme_and_a_link_above_the_root
     write(root, "docs/guide.md", "# G\n");
     commit(root);
     asked(root, "Open one");
-    let path = root.join("records/questions/0-999/0-99/q-1-open-one.md");
+    let path = root.join(dated("records/questions", "question-1-open-one.md"));
     let text = fs::read_to_string(&path).expect("q");
     let linked = text.replacen(
         "## Now\n\n",
@@ -366,7 +346,7 @@ fn an_open_questions_links_are_rebased_into_the_readme_and_a_link_above_the_root
     let out = check(root);
     assert!(
         out.lines()
-            .any(|l| l.contains("q-1-open-one.md") && l.contains("S-6")),
+            .any(|l| l.contains("question-1-open-one.md") && l.contains("S-6")),
         "{out}"
     );
 }

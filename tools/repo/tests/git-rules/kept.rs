@@ -26,6 +26,21 @@ fn an_unchanged_tree_passes_and_a_changed_request_a_deleted_adr_and_a_renumbered
 }
 
 #[test]
+fn a_renumbered_rule_passes_with_a_renumber_line_naming_agents_md_only() {
+    let dir = old_tree();
+    let root = dir.path();
+    write(
+        root,
+        "AGENTS.md",
+        &AGENTS.replace("1. **One.**", "3. **One.**"),
+    );
+    assert_eq!(paths(&check(root, None, None)), ["AGENTS.md"]);
+    let other = check(root, Some("x\n\nRenumber: docs/a.md\n"), None);
+    assert_eq!(paths(&other), ["AGENTS.md"]);
+    assert!(check(root, Some("x\n\nRenumber: AGENTS.md\n"), None).is_empty());
+}
+
+#[test]
 fn a_task_that_went_or_moved_fails() {
     let dir = old_tree();
     let root = dir.path();
@@ -79,7 +94,16 @@ fn a_change_in_the_owners_folder_needs_an_owner_approved_line() {
     );
     git(root, &["add", "-A"]);
     assert_eq!(check(root, Some("D-1 Do it\n"), None).len(), 1);
-    let approved = "D-1 Do it\n\nOwner-Approved: records/requests/2026-11-26-ask.md\n";
+    let path = "records/requests/2026-11-26-ask.md\n";
+    let named = format!("D-1 Do it\n\nOwner-Approved: {path}");
+    assert_eq!(check(root, Some(&named), None).len(), 1);
+    crate::gate::recorded(
+        root,
+        "docs/owner-requests",
+        "2026-11-26",
+        "msg-20261126-1 · 09:00 · hook",
+    );
+    let approved = "D-1 Do it\n\nOwner-Approved: msg-20261126-1\n";
     assert!(check(root, Some(approved), None).is_empty());
 }
 
@@ -147,6 +171,25 @@ fn tries(root: &std::path::Path, args: &[&str]) -> bool {
         .success()
 }
 
+fn counters_have_no_gap(root: &std::path::Path, file: &str, (first, grown): (&str, &str)) {
+    let said = "the owner's words in a request changed or went; they never change";
+    write(root, file, &grown.replace("R-20261130-2", "R-20261130-9"));
+    let gaps = messages(&check(root, None, None));
+    assert_eq!(gaps.len(), 7, "{gaps:?}");
+    let all_gaps = gaps
+        .iter()
+        .all(|m| m.ends_with("a day's counters have no gap"));
+    assert!(all_gaps, "{gaps:?}");
+    let fake = format!("{first}\n## R-20261130-1 · 10:31\n\n```\ntwo\n```\n");
+    write(root, file, &fake.replace("messages: 1", "messages: 2"));
+    let twice = messages(&check(root, None, None));
+    assert_eq!(twice.last().map(String::as_str), Some(said), "{twice:?}");
+    let used = twice
+        .iter()
+        .any(|m| m.starts_with("R-20261130-1: used twice"));
+    assert!(used, "{twice:?}");
+}
+
 #[test]
 fn a_session_requests_file_may_grow_by_whole_sections_only() {
     const FILE: &str = "records/requests/2026/11/2026-11-30-1-work.md";
@@ -176,11 +219,7 @@ fn a_session_requests_file_may_grow_by_whole_sections_only() {
     assert_eq!(messages(&check(root, None, None)), said);
     write(root, FILE, &grown.replace("messages: 2", "messages: 0"));
     assert_eq!(messages(&check(root, None, None)), said);
-    write(root, FILE, &grown.replace("R-20261130-2", "R-20261130-9"));
-    assert!(check(root, None, None).is_empty());
-    let fake = format!("{first}\n## R-20261130-1 · 10:31\n\n```\ntwo\n```\n");
-    write(root, FILE, &fake.replace("messages: 1", "messages: 2"));
-    assert_eq!(messages(&check(root, None, None)), said);
+    counters_have_no_gap(root, FILE, (first, &grown));
     write(root, FILE, &grown.replace("messages: 2", "messages: 3"));
     assert_eq!(messages(&check(root, None, None)), said);
 }

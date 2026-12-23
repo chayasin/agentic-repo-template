@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS defines (path TEXT, id TEXT, line INTEGER);
 CREATE TABLE IF NOT EXISTS symbols (path TEXT, name TEXT, kind TEXT, line INTEGER);
 CREATE TABLE IF NOT EXISTS imports (path TEXT, target TEXT, name TEXT, line INTEGER);
 CREATE TABLE IF NOT EXISTS fields (path TEXT, key TEXT, idx INTEGER, value TEXT);
+CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS lists_seen (grp TEXT PRIMARY KEY, input TEXT, files TEXT);
 CREATE TABLE IF NOT EXISTS requirements (path TEXT PRIMARY KEY, id TEXT, title TEXT, state TEXT, area TEXT, now TEXT);
 CREATE TABLE IF NOT EXISTS requirement_events (path TEXT, id TEXT, idx INTEGER, date TEXT, request TEXT, kind TEXT, words TEXT);
@@ -51,7 +52,9 @@ pub fn open(path: &str) -> rusqlite::Result<Connection> {
     let db = Connection::open(path)?;
     db.execute_batch("PRAGMA journal_mode = WAL; PRAGMA synchronous = NORMAL;")?;
     db.execute_batch(TABLES)?;
+    db.execute_batch(crate::adapt::TABLE)?;
     db.execute_batch(&search_tables())?;
+    crate::views::create(&db)?;
     Ok(db)
 }
 

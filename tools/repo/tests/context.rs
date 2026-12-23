@@ -18,8 +18,13 @@ fn seeded() -> tempfile::TempDir {
     write(dir.path(), "docs/a.md", "# A\n\nSee D-9.\n");
     write(
         dir.path(),
-        "docs/conventions/context.md",
-        "# C\n\n| Role | Reads first | Reads when it applies | Model |\n|---|---|---|---|\n| **Code**: build | [C](c.md) | | sonnet |\n| **Code review** | [R](r.md) | | opus |\n| **Docs**: write | [Docs](docs.md), [headers](../design/h.md) | [W7](../workflow/w.md) | sonnet |\n",
+        "docs/roles/docs.md",
+        "---\nname: docs\ndescription: Writes a doc.\nmodel: sonnet\nreads: [docs/conventions/docs.md, docs/design/h.md]\nreadsWhen: { \"files move\": [docs/workflow/w.md] }\n---\n# docs\n\n- Move by just move.\n",
+    );
+    write(
+        dir.path(),
+        "docs/roles/reviewer.md",
+        "---\nname: reviewer\ndescription: Reviews.\nmodel: opus\nreads: [docs/conventions/r.md]\n---\n# reviewer\n",
     );
     dir
 }
@@ -58,13 +63,33 @@ fn context_without_a_role_skips_the_list_and_an_unknown_id_fails() {
 }
 
 #[test]
-fn a_hyphenated_role_matches_its_whole_name_and_an_unknown_role_prints_nothing() {
+fn an_unknown_role_names_the_role_files_and_prints_nothing() {
     let dir = seeded();
-    let (ok, out) = repo(dir.path(), &["context", "D-9", "code-review"]);
-    assert!(ok && out.contains("docs/conventions/r.md"), "{out}");
-    assert!(!out.contains("conventions/c.md"), "{out}");
-    let (ok, out) = repo(dir.path(), &["context", "D-9", "nobody"]);
-    assert!(!ok && out.is_empty(), "{out}");
+    for name in ["code-review", "nobody"] {
+        let (ok, out) = repo(dir.path(), &["context", "D-9", name]);
+        assert!(!ok && out.is_empty(), "{name}: {out}");
+    }
+}
+
+#[test]
+fn the_reading_list_and_the_brief_come_from_the_role_file() {
+    let dir = seeded();
+    let (ok, out) = repo(dir.path(), &["context", "D-9", "docs"]);
+    assert!(ok, "{out}");
+    has(
+        &out,
+        &[
+            "## brief: docs (docs/roles/docs.md)\n- Move by just move.\n",
+            "read      docs/conventions/docs.md\nread      docs/design/h.md\n",
+            "if needed docs/workflow/w.md  (files move)",
+        ],
+    );
+    let (ok, out) = repo(dir.path(), &["context", "D-9", "reviewer"]);
+    assert!(
+        ok && out.contains("read      docs/conventions/r.md"),
+        "{out}"
+    );
+    assert!(!out.contains("docs/design/h.md"), "{out}");
 }
 
 #[test]
@@ -96,13 +121,4 @@ fn related_hides_generated_lists_the_task_itself_and_caps_each_block() {
     assert!(out.contains("+3 more"), "{out}");
     let related = out.split("## related").nth(1).expect("related");
     assert!(!related.contains("d-9-go.md"), "{out}");
-}
-
-#[test]
-fn the_agent_names_are_aliases_of_the_roles() {
-    let dir = seeded();
-    let (ok, out) = repo(dir.path(), &["context", "D-9", "reviewer"]);
-    assert!(ok && out.contains("docs/conventions/r.md"), "{out}");
-    let (ok, out) = repo(dir.path(), &["context", "D-9", "builder"]);
-    assert!(ok && out.contains("docs/conventions/c.md"), "{out}");
 }

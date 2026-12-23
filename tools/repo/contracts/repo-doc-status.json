@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A doc's status line, parsed, docs/contracts/repo/doc-status.md, version 0.1",
+  "type": "object",
+  "required": ["status", "date"],
+  "additionalProperties": false,
+  "properties": {
+    "status": { "type": "string", "pattern": "^[a-z]+$", "maxLength": 20 },
+    "life": { "enum": ["living", "historical"] },
+    "version": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$" },
+    "date": { "$ref": "repo-common.json#/$defs/date" },
+    "reviewed": { "$ref": "repo-common.json#/$defs/date" }
+  }
+}

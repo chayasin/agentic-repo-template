@@ -1,13 +1,14 @@
 description: >
-  The settings of the structure check (docs/design/structure-check.md) and of the repo's tools.
+  The settings of the structure check (docs/design/structure-check/) and of the repo's tools.
   Values only; their meaning is in docs/conventions/docs.md. One edit here changes a
   convention, with a dated clause in that doc.
 
 lengths:
-  description: Lines in a doc. Over the aim warns (S-4), over the limit fails. The latest session's Now, which status.md shows, warns over nowAim, so the status stays one screen.
+  description: Lines in a doc. Over the aim warns (S-4) for an always-loaded file, the paths in alwaysLoaded (every file warns when alwaysLoaded is absent); over the limit fails for every file. The latest session's Now, which status.md shows, warns over nowAim, so the status stays one screen.
   aim: 100
   limit: 150
   nowAim: 40
+  alwaysLoaded: [AGENTS.md, CLAUDE.md, docs/roles/, docs/status.md]
 
 skippedFolders:
   description: Folders that are generated or ignored, never read; a file of the same name is skipped too, as `.git` is in a git worktree.
@@ -17,13 +18,28 @@ ownerPaths:
   description: The owner's own; agents read only (S-10), and they are exempt from every other check.
   paths: [human_review/]
 
+ownerGated:
+  description: What only the owner changes, the gate's own enforcers among them; a commit that changes a path, or sets a field to a value in a file under a path, needs an Owner-Approved line naming a hook-recorded message on main dated before it (S-26). The list on main judges a branch.
+  paths:
+    - docs/principles.md
+    - docs/conventions/settings.yaml
+    - docs/design/adaptive/self-change.md
+    - docs/workflow/kinds/
+    - tools/repo/src/check/
+    - tools/repo/hooks/
+    - .claude/settings.json
+    - .github/workflows/
+    - justfile
+  fields:
+    - { path: docs/adr/, field: status, value: accepted }
+
 rootFiles:
   description: The only files allowed at the repo root (S-1).
   names:
+    - LICENSE
     - AGENTS.md
     - CLAUDE.md
     - README.md
-    - LICENSE
     - .gitignore
     - .editorconfig
     - justfile
@@ -46,40 +62,71 @@ places:
   sessions: records/sessions/
   reference: docs/reference/
   status: docs/status.md
+  pocs: poc/
+  history: docs/history/
 
 names:
   description: File names in each record's place (S-3). Every other name is lowercase kebab-case.
   request: { pattern: '^\d{4}$' }
-  adr: { pattern: '^\d{4}-[a-z0-9-]+\.md$' }
-  question: { pattern: '^q-\d+-[a-z0-9-]+\.md$' }
-  task: { pattern: '^[a-z]-\d+-[a-z0-9-]+\.md$' }
+  adr: { pattern: '^(\d{4}|t?adr-\d+)-[a-z0-9-]+\.md$|^(past|topic)(-[a-z0-9-]+)?\.md$' }
+  question: { pattern: '^[a-z]+-\d+-[a-z0-9-]+\.md$' }
+  task: { pattern: '^[a-z]+-\d+-[a-z0-9-]+\.md$' }
   session: { pattern: '^\d{4}-\d{2}-\d{2}-\d+-[a-z0-9-]+\.md$|^\d{2}$' }
   kebab: '^[a-z0-9][a-z0-9.-]*$'
-  allowedUpper: [README.md, AGENTS.md, CLAUDE.md, LICENSE, Cargo.toml, Cargo.lock]
+  allowedUpper: [LICENSE, README.md, AGENTS.md, CLAUDE.md, Cargo.toml, Cargo.lock]
 
 tasks:
   description: >
     The task records. A task's states, and each milestone with its ID's letter, the
-    generated list in records/tasks/ that shows its open tasks, and the order of its groups in that list (a
-    milestone with none is one group, its ID). A new milestone, or a list split, is one line here. maxBuilders is how many builders work at once (just next).
+    generated list in records/tasks/ that shows its open tasks, and an optional due date (YYYY-MM-DD) that
+    just progress forecasts against. Tasks group under goals (parent in the task's header), not here. A new
+    milestone, or a list split, is one line here. maxBuilders is how many builders work at once (just next).
+    kinds: the starting kinds, a task's ID word (feat-71), used while docs/workflow/kinds/ holds no kind file.
+    defaultKind: the kind just task gives when --kind is not given.
+    sectionsFrom: a task opened on or after this day holds its kind's sections once started (S-5).
   maxBuilders: 3
   states: [open, claimed, blocked, done, dropped]
+  kinds: [feat, fix, refactor, perf, test, docs, chore, ci, research, poc, design, ops, goal]
+  defaultKind: feat
+  sectionsFrom: 2026-12-20
   milestones:
-    - { id: M1, title: Design, prefix: D, list: m1-design.md, groups: [What to build, How it is built, Close] }
+    - { id: M1, title: Design, prefix: D, list: m1-design.md }
     - { id: M2, title: The first version, prefix: B, list: m2-first-version.md }
     - { id: M3, title: Later, prefix: L, list: later.md }
 
 filing:
   description: >
-    How tasks and questions are filed by their ID (ADR-0009, docs/design/folders.md): a task is
-    <letter>/<thousands>/<hundreds>/<id>-<slug>.md, a question <thousands>/<hundreds>/q-<n>-<slug>.md,
-    the ranges sized here. maxEntries is the most any folder holds (S-16); pageLines is where a
-    generated list splits into pages; maxSlug is the most characters of a title's slug in a record's file name, cut at a word boundary (the header keeps the full title). a task or question sits in the folder its ID names.
-  thousands: 1000
-  hundreds: 100
+    How a new record is filed (docs/design/folders.md): <place>/YYYY/MM/<id>-<slug>.md by the day it
+    opened. maxEntries is the most any folder holds (S-16); a month switches to day
+    folders (DD/) while it has room for one per day left, that room being the smaller of maxEntries
+    and 45 under pageLines. pageLines is where a generated list splits into pages; maxSlug is the
+    most characters of a title's slug in a record's file name, cut at a word boundary (the header keeps
+    the full title).
   maxEntries: 200
   pageLines: 150
   maxSlug: 60
+
+adrs:
+  description: >
+    Decision records (tools/repo/docs/contracts/repo/adr.md). topics: the groups of the index, name and
+    label; a project edits the list, and every ADR's header names one. aim: lines in an ADR; longer
+    warns. templateCommit: the template's first commit. A repo whose history holds it is the template,
+    where just adr makes a tadr in docs/adr/template/; a copy starts a new history, so it makes adr-1.
+  templateCommit: ee53b971c14a11fe5832db7034a347237b2dec46
+  aim: 60
+  topics:
+    records: "Records, IDs, lists and decisions"
+    git-review: "Branches, review and landing"
+    code-tools: "Code rules and the repo tool"
+    how-it-works: "How the work is organised and changes itself"
+
+ids:
+  description: >
+    How a record's ID is read (tools/repo/docs/contracts/repo/ids.md). reserved: the family words no task kind
+    takes. aliases: the old form of an ID, read and never written, old word to new, for the families
+    whose number carries over; a task's old ID is its own alias field.
+  reserved: [msg, question, req, lesson, adr, tadr]
+  aliases: { R: msg, Q: question, RQ: req, LS: lesson, ADR: adr }
 
 requests:
   description: >
@@ -94,21 +141,21 @@ statuses:
 
 statusExempt:
   description: Paths whose files carry no status line (S-5) or are exempt from the length rule (S-4).
-  noStatus: [records/requests/, records/sessions/, records/tasks/, records/requirements/, docs/reference/, docs/adr/README.md, docs/status.md, records/questions/]
+  noStatus: [records/requests/, records/sessions/, records/tasks/, records/requirements/, docs/reference/, docs/adr/README.md, docs/status.md, records/questions/, docs/roles/, docs/workflow/kinds/, docs/areas/, docs/history/, poc/]
   noLength: [records/requests/, records/sessions/]
 
 mapHop:
-  description: Folders whose map may be one step deep (S-8), a file listed by a page the README links; the task board links each milestone's list, the questions' README its answered pages.
-  folders: [records/tasks/, records/questions/]
+  description: Folders whose map may be one step deep (S-8), a file listed by a page the README links; the task board links each milestone's list, the questions' README its answered pages, the template's ADR index its past page.
+  folders: [records/tasks/, records/questions/, docs/adr/template/]
 
 mapExempt:
   description: Folders that need no README.md map (S-8), by name, or every folder under a path. Folders inside a code part's src/ are exempt by rule.
   folders: [human_review, .github, .github/workflows]
-  under: []
+  under: [poc/]
 
 warnOnly:
   description: Checks that print a warning and do not stop a commit.
-  checks: [S-11, S-13]
+  checks: [S-7, S-11, S-13]
 
 retiredWords:
   description: Words a decision retired (S-13), with what to say instead, as { word, use, by }. A doc's first eight lines (its status line) and quoted words are skipped; the paths below are exempt.
@@ -133,18 +180,38 @@ imports:
 
 branches:
   description: >
-    The git branches (docs/workflow/branches.md, ADR-0006). main is the only long-lived branch. A work
-    branch is <type>/<task id>-<slug>, made from main in its own worktree, and lands within maxAgeDays. just land warns when its squash changes over maxDiffLines lines, and waits up to landWaitMinutes (default 60 when absent) for the land running before it (one at a time). just branches flags a claimed task whose branch has no commit for staleHours; just abandon frees it.
+    The git branches (docs/workflow/branches.md, tadr-6). main is the only long-lived branch. A work
+    branch is <type>/<task id>-<slug>, <type> the task's kind file's branchType, made from main in its own worktree, and lands within maxAgeDays. just land waits up to landWaitMinutes (default 60 when absent) for the land running before it (one at a time). just branches flags a claimed task whose branch has no commit for staleHours; just abandon frees it.
     release/<X.Y> is made from the tag vX.Y.0 only when a shipped version needs a fix; a hotfix branch,
     hotfix/<X.Y>/<task id>-<slug>, lands on it and is then picked onto main. Tags vX.Y.Z and
-    vX.Y.Z-rc.N are the releases. worktrees is where the work trees go, beside the repo.
+    vX.Y.Z-rc.N are the releases. worktrees is where the work trees go, beside the repo. workTypes is
+    deprecated (settings contract 0.5): no tool reads it for a new branch; a later task removes it.
   main: main
   workTypes: [feature, fix, docs, chore]
   maxAgeDays: 1
   staleHours: 4
-  maxDiffLines: 400
   landWaitMinutes: 60
   worktrees: ../{repo}.worktrees
+
+flow:
+  description: >
+    How much checking a task gets: one named level, chosen by profile, each a row of knobs
+    (docs/workflow/flow-profiles.md). fast: speed first, for a strong model and low risk.
+    balanced: the default. careful: for a small or local model that needs much checking. Read with
+    `just flow` or `just flow <knob>`; no tool or doc keeps a copy. reviewHigh and reviewLow are the
+    review model for a high-risk change (code, contracts, principles, gates, hooks, owner-gated paths)
+    and a low-risk one (research, design, plan docs). reviewRounds is the most reviews one task gets: a
+    later round reads only what the round before asked. secondReviewer: a high-risk change gets a
+    second, independent review. rustAtLand: scoped runs the Rust checks at just land only when the
+    change touches the tool (tools/, .cargo/, justfile, .github/, this file); always runs them every land.
+    quickPath: a small docs fix is made straight on main by the coordinator, no review, up to
+    quickPathMaxLines changed lines; on in fast and balanced since tadr-14 was accepted, off in careful. fullCheckBeforeReview: just review approve needs a green full
+    just check on the branch.
+  profile: balanced
+  profiles:
+    fast: { reviewHigh: sonnet, reviewLow: sonnet, reviewRounds: 1, secondReviewer: false, rustAtLand: scoped, quickPath: true, quickPathMaxLines: 60, fullCheckBeforeReview: false }
+    balanced: { reviewHigh: opus, reviewLow: sonnet, reviewRounds: 2, secondReviewer: false, rustAtLand: scoped, quickPath: true, quickPathMaxLines: 30, fullCheckBeforeReview: false }
+    careful: { reviewHigh: opus, reviewLow: opus, reviewRounds: 3, secondReviewer: true, rustAtLand: always, quickPath: false, quickPathMaxLines: 0, fullCheckBeforeReview: true }
 
 environments:
   description: >
@@ -159,3 +226,18 @@ environments:
 exceptions:
   description: A path a check skips, with the reason and a date to look again; past that date the check fails.
   list: []
+
+checkProfiles:
+  description: >
+    Checks that do not run under a path (docs/workflow/poc.md, the fence): each profile names its
+    folders, the checks off there and why. A hard rule (S-3, S-6, S-9, S-10, S-14, S-15, S-18, S-24,
+    S-25, S-26) is never off; naming one fails S-18. Read with `just flow`.
+  profiles:
+    poc: { paths: [poc/], off: [S-4, S-12, S-17], reason: "a POC's measure is its test" }
+
+adapt:
+  description: >
+    What the retro and the stale list read (docs/design/adaptive/long-running.md). living names the
+    docs kept current besides area pages and folder AGENTS.md files: just stale lists a path or symbol
+    they name that no longer exists, and a chapter never freezes them (S-27).
+  living: [docs/architecture.md, docs/conventions/, docs/contracts/, tools/repo/docs/contracts/]

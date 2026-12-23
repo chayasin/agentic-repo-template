@@ -1,5 +1,6 @@
 use crate::code::{Code, Import, Symbol, read_code};
-use crate::fields::{Field, record_fields};
+use crate::fields::{Field, file_fields};
+use crate::ids::{Family, Ids};
 use crate::markdown::{Link, Section, read_doc};
 use regex::Regex;
 use std::sync::LazyLock;
@@ -26,22 +27,38 @@ pub struct Parsed {
     pub fields: Vec<Field>,
 }
 
-static ID: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"\b(?:ADR-\d{4}|TT-\d+|DC-\d+|[DBLQS]-\d+)\b").expect("re"));
+static CANDIDATE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\b[A-Za-z]+-\d+(?:-\d+)?\b").expect("re"));
+static FIXED: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^(?:TT-\d+|DC-\d+|S-\d+)$").expect("re"));
 static HEADER: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?s)\A---\n(.*?)\n---\n").expect("re"));
-static OWN_ID: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(?:[A-Z]-\d+|ADR-\d{4})$").expect("re"));
 
-fn mentions(text: &str) -> Vec<Mention> {
+fn is_record_id(ids: &Ids, text: &str) -> bool {
+    ids.parse(text).is_some_and(|id| id.family != Family::Msg)
+}
+
+fn known_form<'a>(ids: &Ids, token: &'a str) -> Option<&'a str> {
+    let fits = |t: &str| FIXED.is_match(t) || is_record_id(ids, t);
+    if fits(token) {
+        return Some(token);
+    }
+    let (short, _) = token.rsplit_once('-')?;
+    (short.contains('-') && fits(short)).then_some(short)
+}
+
+fn mentions(text: &str, ids: &Ids) -> Vec<Mention> {
     let mut found = Vec::new();
     for (i, line) in text.split('\n').enumerate() {
         let mut seen: Vec<&str> = Vec::new();
-        for m in ID.find_iter(line) {
-            if !seen.contains(&m.as_str()) {
-                seen.push(m.as_str());
+        for id in CANDIDATE
+            .find_iter(line)
+            .filter_map(|m| known_form(ids, m.as_str()))
+        {
+            if !seen.contains(&id) {
+                seen.push(id);
                 found.push(Mention {
-                    id: m.as_str().into(),
+                    id: id.into(),
                     line: i + 1,
                 });
             }
@@ -50,7 +67,7 @@ fn mentions(text: &str) -> Vec<Mention> {
     found
 }
 
-fn header_field(text: &str, key: &str) -> String {
+pub fn header_field(text: &str, key: &str) -> String {
     let Some(block) = HEADER.captures(text) else {
         return String::new();
     };
@@ -79,6 +96,7 @@ pub struct Source<'a> {
     pub kind: String,
     pub text: &'a str,
     pub stat: (i64, i64),
+    pub ids: &'a Ids,
 }
 
 struct Content {
@@ -129,9 +147,9 @@ fn code_content(path: &str, text: &str) -> Content {
     }
 }
 
-fn defines_of(text: &str) -> Vec<Mention> {
+fn defines_of(text: &str, ids: &Ids) -> Vec<Mention> {
     let id = header_field(text, "id");
-    if OWN_ID.is_match(&id) {
+    if is_record_id(ids, &id) {
         vec![Mention { id, line: 1 }]
     } else {
         Vec::new()
@@ -144,9 +162,12 @@ pub fn parse(source: &Source) -> Parsed {
         kind,
         text,
         stat,
+        ids,
     } = source;
     let (content, code) = if path.ends_with(".md") {
         (doc_content(text), Code::default())
+    } else if path.ends_with(".yaml") {
+        (code_content(path, text), Code::default())
     } else {
         (code_content(path, text), read_code(path, text))
     };
@@ -160,10 +181,13 @@ pub fn parse(source: &Source) -> Parsed {
         size: stat.1,
         sections: content.sections,
         links: content.links,
-        mentions: mentions(text),
-        defines: defines_of(text),
+        mentions: mentions(text, ids),
+        defines: defines_of(text, ids),
         symbols: code.symbols,
         imports: code.imports,
-        fields: record_fields(kind, text),
+        fields: file_fields(kind, text),
     }
 }
+
+#[cfg(test)]
+mod tests;

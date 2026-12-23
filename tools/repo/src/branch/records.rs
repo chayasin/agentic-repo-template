@@ -1,13 +1,18 @@
 use super::{Ctx, git};
+
+pub use super::lookup::{find_task, startable_task, task_id};
 use crate::check::header;
-use regex::Regex;
+use crate::record::header as write;
 use std::path::{Path, PathBuf};
 
 pub struct Task {
     pub file: String,
     pub id: String,
+    pub kind: String,
+    pub alias: String,
     pub state: String,
     pub title: String,
+    pub parent: String,
 }
 
 fn field(header: &serde_yaml_ng::Value, key: &str) -> String {
@@ -25,8 +30,11 @@ fn read_task(folder: &Path, file: &str) -> Option<Task> {
     Some(Task {
         file: file.to_owned(),
         id: field(&fields, "id"),
+        kind: field(&fields, "kind"),
+        alias: field(&fields, "alias"),
         state: field(&fields, "state"),
         title: field(&fields, "title"),
+        parent: field(&fields, "parent"),
     })
 }
 
@@ -37,28 +45,10 @@ fn task_folder(ctx: &Ctx) -> PathBuf {
 pub fn tasks(ctx: &Ctx) -> Vec<Task> {
     let folder = task_folder(ctx);
     let place = ctx.settings.places.tasks.trim_end_matches('/');
-    crate::filing::files_under(&ctx.root, place, &crate::filing::TASK)
+    crate::filing::task_files_under(&ctx.root, place)
         .iter()
         .filter_map(|name| read_task(&folder, name))
         .collect()
-}
-
-pub fn find_task(ctx: &Ctx, id: &str) -> Result<Task, String> {
-    tasks(ctx)
-        .into_iter()
-        .find(|t| t.id == id)
-        .ok_or_else(|| format!("no task {id}"))
-}
-
-pub fn startable_task(ctx: &Ctx, id: &str) -> Result<Task, String> {
-    let task = find_task(ctx, id)?;
-    if task.state != "open" && task.state != "claimed" {
-        return Err(format!(
-            "{id} is {}; only an open or claimed task starts",
-            task.state
-        ));
-    }
-    Ok(task)
 }
 
 pub fn has_commit(dir: &Path) -> Result<(), String> {
@@ -106,22 +96,40 @@ pub fn lists_in(dir: &Path) -> Result<(), String> {
     ))
 }
 
-pub fn claim(ctx: &Ctx, task: &Task) -> Result<(), String> {
+fn rewrite_header(
+    ctx: &Ctx,
+    task: &Task,
+    change: impl FnOnce(&mut write::Fields),
+) -> Result<(), String> {
     let path = task_folder(ctx).join(&task.file);
     let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
-    let state = Regex::new(r"(?m)^state: .*$").expect("pattern");
-    let claimed = state.replace(&text, "state: \"claimed\"");
-    std::fs::write(&path, claimed.as_ref()).map_err(|e| e.to_string())?;
+    let read = write::read(&text);
+    let mut fields = read.fields;
+    change(&mut fields);
+    std::fs::write(&path, write::with_header(&fields, &read.body)).map_err(|e| e.to_string())?;
     lists(ctx)
 }
 
+pub fn claim(ctx: &Ctx, task: &Task) -> Result<(), String> {
+    let today = crate::record::today();
+    rewrite_header(ctx, task, |fields| {
+        write::set(fields, "state", write::text("claimed"));
+        write::set(fields, "started", write::text(&today));
+    })
+}
+
 pub fn free(ctx: &Ctx, task: &Task) -> Result<(), String> {
-    let path = task_folder(ctx).join(&task.file);
-    let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
-    let state = Regex::new(r"(?m)^state: .*$").expect("pattern");
-    let opened = state.replace(&text, "state: \"open\"");
-    std::fs::write(&path, opened.as_ref()).map_err(|e| e.to_string())?;
-    lists(ctx)
+    rewrite_header(ctx, task, |fields| {
+        write::set(fields, "state", write::text("open"));
+        write::remove(fields, "started");
+    })
+}
+
+pub fn open_children(ctx: &Ctx, id: &str) -> Vec<Task> {
+    tasks(ctx)
+        .into_iter()
+        .filter(|t| t.parent == id && !["done", "dropped"].contains(&t.state.as_str()))
+        .collect()
 }
 
 pub fn close(ctx: &Ctx, id: &str, result: &str) -> Result<(), String> {

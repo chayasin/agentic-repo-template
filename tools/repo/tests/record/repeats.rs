@@ -10,7 +10,7 @@ fn say(root: &Path, words: &str) -> std::process::Output {
 fn recorded(root: &Path) -> usize {
     let file = day_files(root).pop().map(|f| root.join(f));
     let body = file.map_or(String::new(), |f| fs::read_to_string(f).unwrap_or_default());
-    body.matches("## R-").count()
+    body.matches("## msg-").count()
 }
 
 #[test]

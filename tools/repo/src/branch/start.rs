@@ -71,18 +71,14 @@ fn open_branch(ctx: &Ctx, id: &str, branch: &str, from: &str) -> Result<Started,
     })
 }
 
-pub fn start(ctx: &Ctx, id: &str, kind: &str) -> Result<Started, String> {
+pub fn start(ctx: &Ctx, id: &str) -> Result<Started, String> {
     records::on_clean_main(ctx)?;
-    let types = &ctx.settings.branches.work_types;
-    if !types.iter().any(|t| t == kind) {
-        return Err(format!(
-            "no branch type {kind}; the settings name {}",
-            types.join(", ")
-        ));
-    }
-    let slug = slug_of_task_file(&records::startable_task(ctx, id)?.file);
+    let task = records::startable_task(ctx, id)?;
+    let kind = crate::workkinds::of_task(&ctx.settings, &task.kind, &task.id);
+    let branch_type = crate::workkinds::find(&ctx.root, &ctx.settings, &kind)?.branch_type;
+    let slug = slug_of_task_file(&task.file);
     let main = ctx.settings.branches.main.clone();
-    open_branch(ctx, id, &work_branch(kind, id, &slug), &main)
+    open_branch(ctx, id, &work_branch(&branch_type, id, &slug), &main)
 }
 
 pub fn hotfix(ctx: &Ctx, id: &str, line: &str) -> Result<Started, String> {

@@ -1,5 +1,5 @@
 use super::shared::{name_of, problem};
-use crate::check::{Problem, Repo};
+use crate::check::{Problem, Repo, git, kept};
 use rayon::prelude::*;
 use std::path::Path;
 
@@ -20,6 +20,26 @@ fn count(root: &Path, path: &str) -> Option<usize> {
     Some(text.lines().count())
 }
 
+fn lines_at(base: &str, path: &str) -> Option<usize> {
+    git::show(base, path).map(|text| text.lines().count())
+}
+
+fn base_commit(main: &str) -> Option<String> {
+    let fork = kept::fork_point(main)?;
+    let head = git::out(&["rev-parse", "HEAD"]).map(|s| s.trim().to_owned());
+    if head.as_deref() == Some(fork.as_str()) {
+        return kept::compare_base(main);
+    }
+    Some(fork)
+}
+
+fn grown(base: Option<&str>, path: &str, lines: usize) -> bool {
+    let Some(base) = base else {
+        return false;
+    };
+    lines_at(base, path).is_none_or(|before| lines > before)
+}
+
 pub fn check(repo: &Repo) -> Vec<Problem> {
     let rules = &repo.settings.structure.file_lines;
     let paths: Vec<&str> = repo
@@ -31,17 +51,31 @@ pub fn check(repo: &Repo) -> Vec<Problem> {
         .collect();
     let root = &repo.root;
     let (limit, test_limit) = (rules.limit, rules.test_limit);
-    let mut problems: Vec<Problem> = paths
+    let mut over: Vec<(&str, usize, usize)> = paths
         .par_iter()
         .filter_map(|p| {
             let lines = count(root, p)?;
             let max = if is_test_file(p) { test_limit } else { limit };
-            let message = format!("{lines} lines, over the limit of {max}");
-            (lines > max).then(|| problem(p, 0, "S-17", message))
+            (lines > max).then_some((*p, lines, max))
         })
         .collect();
-    problems.sort_by(|a, b| a.path.cmp(&b.path));
-    problems
+    over.sort_by(|a, b| a.0.cmp(b.0));
+    let base = if over.is_empty() {
+        None
+    } else {
+        base_commit(&repo.settings.branches.main)
+    };
+    over.into_iter()
+        .map(|(path, lines, max)| {
+            let level = if grown(base.as_deref(), path, lines) {
+                "S-17"
+            } else {
+                "S-17 warn"
+            };
+            let message = format!("{lines} lines, over the limit of {max}");
+            problem(path, 0, level, message)
+        })
+        .collect()
 }
 
 #[cfg(test)]

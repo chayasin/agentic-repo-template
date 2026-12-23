@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Task kind file header, docs/contracts/repo/kind.md, version 0.2",
+  "type": "object",
+  "required": ["name", "description", "steps"],
+  "additionalProperties": false,
+  "properties": {
+    "name": { "$ref": "repo-common.json#/$defs/kindName" },
+    "description": { "$ref": "repo-common.json#/$defs/description" },
+    "branchType": { "$ref": "repo-common.json#/$defs/name" },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["role", "gate"],
+        "additionalProperties": false,
+        "properties": {
+          "role": { "$ref": "repo-common.json#/$defs/name" },
+          "gate": { "type": "string", "pattern": "^just [a-z][a-z0-9-]*$" }
+        }
+      }
+    },
+    "sections": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[A-Z][^#\\n]*[^\\s]$", "maxLength": 60 }
+    }
+  }
+}

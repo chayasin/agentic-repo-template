@@ -1,3 +1,4 @@
+use crate::ids::Ids;
 use regex::Regex;
 use rusqlite::{Connection, params};
 use std::collections::HashSet;
@@ -17,8 +18,7 @@ pub struct Relation {
     pub count: i64,
 }
 
-static ID: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^(?:ADR-\d{4}|TT-\d+|[DBLQS]-\d+)$").expect("re"));
+static ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:TT-\d+|S-\d+)$").expect("re"));
 static TESTED: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\.(tsx?)$").expect("re"));
 
 const OF_A_FILE: [(&str, &str); 6] = [
@@ -123,11 +123,21 @@ fn unique(list: Vec<Relation>) -> Vec<Relation> {
         .collect()
 }
 
-pub fn related(db: &Connection, target: &str, all: bool) -> rusqlite::Result<Vec<Relation>> {
-    let found = if ID.is_match(target) {
-        of_an_id(db, target, all)?
+pub fn related(
+    db: &Connection,
+    ids: &Ids,
+    target: &str,
+    all: bool,
+) -> Result<Vec<Relation>, String> {
+    let sql = |e: rusqlite::Error| e.to_string();
+    let found = if ids.parse(target).is_some() || ID.is_match(target) {
+        let mut found = Vec::new();
+        for form in ids.forms(db, target)? {
+            found.extend(of_an_id(db, &form, all).map_err(sql)?);
+        }
+        found
     } else {
-        of_a_file(db, target)?
+        of_a_file(db, target).map_err(sql)?
     };
     Ok(unique(found))
 }

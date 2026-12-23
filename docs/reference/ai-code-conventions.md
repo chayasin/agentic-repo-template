@@ -1,9 +1,11 @@
 # Code conventions for AI-written code: what recent, trusted sources say
 
-*Gathered 2026-11-30 by a research agent, at the owner's request:
+*Gathered 2026-11-30 by a research agent, for the owner's request
+R-20261130-8:
 trusted sources only, published from 2026-03-01, preferably from 2026-06-01. Dates are from the pages
 as fetched; rows marked "snippet" were seen in search results only. Measured, policy and opinion are
-kept apart. Used by [the workflow under a heavy AI workload](../design/ai-workflow.md). 2026-11-30: row 12 added from
+kept apart. Used by [the workflow under a heavy AI workload](../design/ai-workflow.md) and
+Q-2. 2026-11-30: row 12 added from
 the owner's request, outside the research window, not read.*
 
 ## Sources
@@ -21,7 +23,7 @@ the owner's request, outside the research window, not read.*
 | 9 | Abdo, Brom, [A Gated Spec-Driven Workflow](https://arxiv.org/abs/2611.05094) | 2026-11-03 | measured, small |
 | 10 | [Do Context Files Help Coding Agents?](https://arxiv.org/abs/2607.27250) | 2026-07 (snippet) | measured |
 | 11 | S. Willison, [Agentic Engineering Patterns](https://simonwillison.net/guides/agentic-engineering-patterns/) | 2026-03 (snippet) | opinion, expert |
-| 12 | Lauren Tan, [All Code Is Slop (Except Mine)](https://www.youtube.com/watch?v=O_zcc6Xl12g), named by the owner as the source of the comment ban | unknown (title only, fetched 2026-11-30) | talk, not read; "SpaceXSI" in its title is not confirmed as an affiliation |
+| 12 | Lauren Tan, [All Code Is Slop (Except Mine)](https://www.youtube.com/watch?v=O_zcc6Xl12g), named by the owner as the source of the comment ban (R-20261130-12) | unknown (title only, fetched 2026-11-30) | talk, not read; "SpaceXSI" in its title is not confirmed as an affiliation |
 
 No source in the window ties SpaceX, Tesla, JPL or Power of Ten practice to AI-written code.
 

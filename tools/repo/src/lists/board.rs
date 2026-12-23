@@ -45,7 +45,7 @@ pub fn board(ctx: &Ctx, all: &[Task]) -> String {
     if all.iter().any(|t| !is_open(t) && t.done.len() == 10) {
         files.push("- [Done, by day](done/README.md)".to_owned());
     }
-    files.extend(Some(super::ranges::letters(all)).filter(|l| !l.is_empty()));
+    files.extend(Some(super::ranges::folders(all)).filter(|l| !l.is_empty()));
     let files = if files.is_empty() {
         String::new()
     } else {

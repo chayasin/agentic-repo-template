@@ -71,7 +71,7 @@ fn an_ordinary_path_and_a_path_outside_the_repo_pass() {
 fn records_pass_on_main_in_the_main_checkout() {
     let dir = main_checkout();
     let main = dir.path().join("main");
-    for path in ["records/tasks/d-1-x.md", "docs/status.md"] {
+    for path in ["records/tasks/d/0-999/0-99/d-1-x.md", "docs/status.md"] {
         assert_eq!(guard(&main, path).status.code(), Some(0), "{path}");
     }
 }
@@ -93,7 +93,7 @@ fn records_are_refused_in_a_linked_worktree() {
         ],
     );
     for path in [
-        "records/tasks/d-1-x.md",
+        "records/tasks/d/0-999/0-99/d-1-x.md",
         "records/requests/a.md",
         "docs/status.md",
     ] {

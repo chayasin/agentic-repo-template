@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "A review verdict line, parsed, docs/contracts/repo/verdict.md, version 0.1",
+  "type": "object",
+  "required": ["verdict", "task", "round", "must", "should"],
+  "additionalProperties": false,
+  "properties": {
+    "verdict": { "enum": ["approve", "changes"] },
+    "task": { "$ref": "repo-common.json#/$defs/taskId" },
+    "round": { "type": "integer", "minimum": 1 },
+    "must": { "type": "integer", "minimum": 0 },
+    "should": { "type": "integer", "minimum": 0 },
+    "carried-from": { "$ref": "repo-common.json#/$defs/commit" }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "verdict": { "const": "approve" } } },
+      "then": { "properties": { "must": { "const": 0 } } }
+    },
+    {
+      "if": { "properties": { "verdict": { "const": "changes" } } },
+      "then": {
+        "anyOf": [
+          { "properties": { "must": { "minimum": 1 } } },
+          { "properties": { "should": { "minimum": 1 } } }
+        ],
+        "not": { "required": ["carried-from"] }
+      }
+    }
+  ]
+}

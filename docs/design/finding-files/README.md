@@ -1,8 +1,8 @@
 # Finding files: for people, and for agents
 
 *Status: accepted, 2026-11-30, carried from the template
-([ADR-0004](../../adr/0004-records-are-files-and-turso-indexes-them.md),
-[ADR-0005](../../adr/0005-the-index-is-sqlite-with-fts5-built-into-bun.md)). What each agent reads:
+([tadr-4](../../adr/template/tadr-4-records-are-files-and-turso-indexes-them.md),
+[tadr-5](../../adr/template/tadr-5-the-index-is-sqlite-with-fts5-built-into-bun.md)). What each agent reads:
 [conventions §10](../../conventions/context.md).*
 
 ## The short answer

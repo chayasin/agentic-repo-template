@@ -1,11 +1,12 @@
 use super::records::Rec;
 use super::shared::{bare, problem};
 use crate::check::{Problem, Repo};
-use crate::filing::question_number;
+use crate::filing;
 use std::collections::HashMap;
 
 struct Question<'a> {
     path: &'a str,
+    word: String,
     number: u64,
     id: String,
     title: String,
@@ -18,9 +19,10 @@ struct Question<'a> {
     went_to: String,
 }
 
-fn read<'a>(path: &'a str, number: u64, h: &Rec) -> Question<'a> {
+fn read<'a>(path: &'a str, (word, number): (String, u64), h: &Rec) -> Question<'a> {
     Question {
         path,
+        word,
         number,
         id: h.text("id"),
         title: h.text("title"),
@@ -63,7 +65,7 @@ fn state_problems(q: &Question) -> Vec<String> {
 
 fn found(q: &Question, same_number: &[&str]) -> Vec<String> {
     let mut found = Vec::new();
-    if q.id != format!("Q-{}", q.number) {
+    if q.id != filing::id_of(&q.word, q.number) {
         found.push(format!("the id {} does not match the file name", q.id));
     }
     if q.heading != format!("{} — {}", q.id, q.title) {
@@ -75,7 +77,7 @@ fn found(q: &Question, same_number: &[&str]) -> Vec<String> {
         .filter(|f| *f != name(q))
         .collect();
     if !others.is_empty() {
-        found.push(format!("Q-{} is also {}", q.number, others.join(", ")));
+        found.push(format!("{} is also {}", q.id, others.join(", ")));
     }
     found.extend(state_problems(q));
     found
@@ -89,7 +91,7 @@ pub fn headers(repo: &Repo) -> Vec<Problem> {
     let prefix = format!("{}/", bare(&repo.settings.places.questions));
     let mut all = Vec::new();
     for (path, rec) in repo.records().iter() {
-        let named = path.strip_prefix(&prefix).and_then(question_number);
+        let named = path.strip_prefix(&prefix).and_then(filing::parts);
         if let Some(number) = named {
             all.push(read(path, number, rec));
         }

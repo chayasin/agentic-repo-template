@@ -1,9 +1,9 @@
 # The tools in Rust: how they stay fast at a year of records
 
-*Status: accepted, 2026-11-30, with its ADR, the owner would not
-accept 0.8s, 4.4s and 5.0s. Decided by
-[ADR-0008](../adr/0008-the-repo-s-tools-are-rust-the-product-s-stack-is-the-project-s.md); built in
-[tools/repo](../../tools/repo/README.md). Status 2026-11-30: there is no `just bench`; the budgets are measured by hand, a bench is future.*
+*Status: accepted, 2026-11-30, with its ADR, asked by the owner in
+R-20261130-5, who found run times of 0.8 to 5.0 seconds too slow. Decided by
+[tadr-8](../adr/template/tadr-8-the-repo-s-tools-are-rust-the-product-s-stack-is-the-project-s.md); built in
+[tools/repo](../../tools/repo/README.md), task D-8. Status 2026-11-30: there is no `just bench`; the budgets are measured by hand, a bench is future.*
 
 ## The short answer
 
@@ -57,10 +57,10 @@ brings the refresh near 5 ms.
 | `search` | `find`: English stemmed, Thai by trigrams, filters inside the query |
 | `check/` | One file per check, each a query over the index and the walk |
 
-## The port, in steps
+## The port, in steps (D-8)
 
 Each step moves commands from `tools/index` (TypeScript) to `tools/repo` with their tests, and the
-`justfile` points at the new command in the same change. The TypeScript was deleted at the end.
+`justfile` points at the new command in the same change. The TypeScript was deleted at the end (D-27).
 
 1. Done: the walk, the index, `find`, S-6 and S-8, the bench numbers above.
 2. `related`, `symbol`, `sql`; the rest of the structure check (S-1 to S-5, S-7, S-9 to S-14),

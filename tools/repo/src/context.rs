@@ -1,14 +1,11 @@
+use crate::ids::{Family, Ids};
 use crate::queries;
-use regex::Regex;
 use rusqlite::Connection;
 use std::collections::HashSet;
 use std::path::Path;
-use std::sync::LazyLock;
 
-mod alias;
+mod area;
 mod role;
-
-static LINK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\]\(([^)#]+)").expect("re"));
 
 const LIMITS: [&str; 4] = [
     "never edit human_review/",
@@ -16,10 +13,6 @@ const LIMITS: [&str; 4] = [
     "never touch another task's files",
     "stop and ask (just ask) when the brief or a rule is unclear",
 ];
-
-fn one(db: &Connection, sql: &str, arg: &str) -> Option<String> {
-    db.query_row(sql, [arg], |r| r.get(0)).ok()
-}
 
 fn list(db: &Connection, path: &str, key: &str) -> Vec<String> {
     let sql = "SELECT value FROM fields WHERE path = ?1 AND key = ?2 ORDER BY idx";
@@ -32,17 +25,13 @@ fn list(db: &Connection, path: &str, key: &str) -> Vec<String> {
     rows.flatten().collect()
 }
 
-static MESSAGE: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^R-(\d{4})(\d{2})(\d{2})-\d+$").expect("re"));
-
 const CAP: usize = 10;
 
-fn message(db: &Connection, root: &Path, id: &str) -> Option<String> {
-    let d = MESSAGE.captures(id)?;
-    let like = format!(
-        "records/requests/{0}/{1}/{0}-{1}-{2}-%",
-        &d[1], &d[2], &d[3]
-    );
+fn message(db: &Connection, ids: &Ids, root: &Path, from: &str) -> Option<String> {
+    let parsed = ids.parse(from).filter(|p| p.family == Family::Msg)?;
+    let (y, m, d) = (&parsed.day[..4], &parsed.day[4..6], &parsed.day[6..]);
+    let like = format!("records/requests/{y}/{m}/%{y}-{m}-{d}-%");
+    let id = ids.old_form(from);
     let sql = "SELECT path FROM files WHERE path LIKE ?1";
     let mut statement = db.prepare_cached(sql).ok()?;
     let paths: Vec<String> = statement
@@ -52,7 +41,7 @@ fn message(db: &Connection, root: &Path, id: &str) -> Option<String> {
         .collect();
     paths
         .iter()
-        .find_map(|p| crate::messages::words(&std::fs::read_to_string(root.join(p)).ok()?, id))
+        .find_map(|p| crate::messages::words(&std::fs::read_to_string(root.join(p)).ok()?, &id))
 }
 
 fn generated(path: &str) -> bool {
@@ -63,8 +52,8 @@ fn generated(path: &str) -> bool {
         || (path.starts_with("records/tasks/") && !path[14..].contains('/'))
 }
 
-fn print_related(db: &Connection, target: &str, own: &str) {
-    let Ok(found) = queries::related(db, target, false) else {
+fn print_related(db: &Connection, ids: &Ids, target: &str, own: &str) {
+    let Ok(found) = queries::related(db, ids, target, false) else {
         return;
     };
     let mut seen = HashSet::new();
@@ -84,44 +73,49 @@ fn print_related(db: &Connection, target: &str, own: &str) {
 }
 
 pub fn run(
-    db: &Connection,
+    session: &crate::Session,
     root: &Path,
-    id: &str,
+    want: &str,
     role_name: Option<&str>,
 ) -> Result<bool, String> {
-    let sql = "SELECT path FROM defines WHERE id = ?1 AND path LIKE 'records/tasks/%'";
-    let path = one(db, sql, id).ok_or_else(|| format!("{id}: no such task"))?;
-    let reads = role_name.map(|n| role::list(root, n)).transpose()?;
+    let (db, ids) = (&session.db, &session.ids);
+    let found = ids.stored(db, want)?;
+    let task = found.filter(|r| r.path.starts_with("records/tasks/"));
+    let task = task.ok_or_else(|| format!("{want}: no such task"))?;
+    let (id, path) = (task.id, task.path);
+    let folder = crate::roles::folder(&session.settings);
+    let role = role_name
+        .map(|n| crate::roles::read(root, &folder, n))
+        .transpose()?;
     let text = std::fs::read_to_string(root.join(&path)).map_err(|e| format!("{path}: {e}"))?;
     println!("## task {path}\n{}", text.trim_end());
     for from in list(db, &path, "from") {
         println!("\n## {from}");
-        match message(db, root, &from) {
+        match message(db, ids, root, &from) {
             Some(words) => println!("{}", words.trim_end()),
             None => println!("(not found)"),
         }
     }
     println!("\n## related");
-    print_related(db, id, &path);
+    print_related(db, ids, &id, &path);
     for result in list(db, &path, "result") {
         println!("file         {result}");
-        print_related(db, &result, &path);
+        print_related(db, ids, &result, &path);
     }
-    if let (Some(name), Some(reads)) = (role_name, reads) {
-        println!("\n## reading list: {name}");
-        for read in reads {
-            println!("{read}");
+    if let Some(role) = role {
+        println!("\n## brief: {} ({})", role.name, role.file);
+        for line in &role.brief {
+            println!("- {line}");
+        }
+        println!("\n## reading list: {}", role.name);
+        for line in role::lines(&role) {
+            println!("{line}");
         }
     }
+    area::print(db, &path);
     println!("\n## limits");
     for limit in LIMITS {
         println!("{limit}");
     }
     Ok(true)
-}
-
-pub fn links(cell: &str, folder: &str) -> Vec<String> {
-    LINK.captures_iter(cell)
-        .map(|c| role::resolve(folder, &c[1]))
-        .collect()
 }

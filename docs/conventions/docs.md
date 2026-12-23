@@ -2,7 +2,11 @@
 
 *Part of [Conventions](README.md), §8. How a doc changes is [workflow §7](../workflow/changing-docs-and-tree.md);
 the values below live in [settings.yaml](settings.yaml). Built to last
-([AGENTS.md rule 11](../../AGENTS.md)): what is fixed and what is a setting is the last section.*
+([AGENTS.md rule 11](../../AGENTS.md)): what is fixed and what is a setting is the last section. 2026-12-19, design-83, the checks diet ([tadr-11](../adr/template/tadr-11-the-template-adapts-itself-a-retro-loop-and-tiered-self.md)): a kebab-case name, a doc's status line, a "§N" link and a long doc outside the always-loaded files warn; a renumbering says `Renumber:`.*
+*2026-12-22, feat-120: a doc over the aim warns only if always loaded; over the limit every doc fails; the owner, msg-20261222-2.*
+*2026-12-19, feat-113: an ADR is filed by its date as every record; the owner, msg-20261219-23.*
+*2026-12-22, design-127: the template's own ADRs are `tadr-n`, flat in `docs/adr/template/`; an ADR names a `topic` (tadr-16).*
+*2026-12-19, design-87: settings gain `places.pocs` and `checkProfiles` (S-4, S-12, S-17 off under `poc/`); `poc/` carries no status line and needs no hand map ([POC](../workflow/poc.md)).*
 
 ## 8. Docs
 
@@ -30,20 +34,22 @@ naming the task that rewrites it · **superseded** replaced, naming what replace
 
 - A doc opens with its title and one italic status line: the status, the date, what it is for, the
   task, and links to what it rests on. A part of a split doc opens with "Part of" and a link to its
-  `README.md`. Records and ADRs carry a YAML header instead ([headers](headers.md)).
-- A change of meaning adds a dated clause to the status line: what changed, and who asked. Three at
-  most; older ones live in git and in the session log.
+  `README.md` (S-5: a missing title fails, a doc's status line warns). Records and ADRs carry a YAML header instead ([headers](headers.md)), S-5 fails.
+- A change of meaning adds its own dated line under the status line, `*<date>, <task>: what changed; who
+  asked.*`, never editing another task's, so parallel tasks only add lines (2026-12-19, feat-111: was a
+  clause on the status line). Three at most, a fourth drops the oldest; older ones in git, session log.
 
 ## Names, IDs and links
 
-- Files and folders: lowercase kebab-case. A name says the topic, never the date, except a request
-  and a session (`YYYY/MM/YYYY-MM-DD-<n>-<slug>.md`: the day's number, `n`, from 1, and the same name for a session and its request file). An ADR is `NNNN-<the decision as a phrase>.md`; a task or
-  question `<id>-<slug>.md`. A split doc's folder keeps the doc's name; its index is `README.md`.
-- IDs: `D-n`, `B-n`, `L-n` tasks (the letter per milestone, a setting), `Q-n` questions, `ADR-nnnn`,
-  `S-n` the structure checks. An ID is never reused or renumbered.
+- Files and folders: lowercase kebab-case (S-3 warns; any name in a records place fails). A name says the topic, never the date, except a request
+  and a session (`YYYY/MM/YYYY-MM-DD-<n>-<slug>.md`: the day's number, `n`, from 1, and the same name for a session and its request file). A task, question, requirement or ADR is
+  `<id>-<slug>.md`, filed by the day it opened (an ADR by its `date`, `docs/adr/YYYY/MM/adr-<n>-<slug>.md`; the template's own, flat, `docs/adr/template/tadr-<n>-<slug>.md`). A split doc's folder keeps the doc's name; its index is `README.md`.
+- IDs: `<word>-<n>`, lower case: a task's kind (`feat-102`), `question-n`, `req-n`, `adr-n`, `tadr-n`, `msg-YYYYMMDD-n`;
+  `S-n` the checks. Old forms (`D-n`, `Q-n`, `RQ-n`, `ADR-nnnn`) are read, never written ([IDs](../../tools/repo/docs/contracts/repo/ids.md);
+  2026-12-19, tadr-15: words, not letters). An ID is never reused or renumbered.
 - A rule in AGENTS.md and a numbered heading keep their number, as an ID does: a new one goes at the
-  end, and a dropped one stays, marked retired. A reference to one is a link whose text names "rule N"
-  or "§N" (S-7).
+  end, and a dropped one stays, marked retired; a commit that renumbers AGENTS.md's rules says
+  `Renumber: AGENTS.md` (S-9). A reference to one is a link whose text names "rule N" or "§N" (S-7, a warning).
 - The first mention of an ID in a doc links to it. Records point at each other by ID in their headers,
   so a move never breaks them.
 - A link is a relative path to a file. Link the file, not a heading: headings move when a doc is split.
@@ -66,7 +72,7 @@ naming the task that rewrites it · **superseded** replaced, naming what replace
 
 - Each chat message is a section of its session's request file, word for word with its typos, written before any work on it and
   never edited after ([workflow §1](../workflow/from-message-to-task.md)).
-- Elsewhere, a short quote is in quotation marks and links to its message (`R-YYYYMMDD-k`). A summary is never put
+- Elsewhere, a short quote is in quotation marks and links to its message (`msg-YYYYMMDD-k`). A summary is never put
   in quotation marks.
 - `human_review/` is the owner's own: read only. Any edit, even a cleanup, needs the owner's permission
   each time.
@@ -76,15 +82,14 @@ naming the task that rewrites it · **superseded** replaced, naming what replace
 - A table when the items share fields, a list when they do not, prose for reasons. Five columns at
   most, one idea per cell. Every diagram is mermaid, at most one per file. No pictures of text.
 - **Every folder has one `README.md`**, short: what the folder is for in one or two lines, then one line
-  per file and per sub-folder (S-8). People and agents read the same file; there is no `AGENTS.md` per
-  folder. A rule agents must obey in a folder goes in the root AGENTS.md or a role's list
-  ([§10](context.md)). Exempt: the owner's folder, generated or ignored folders, and the folders inside
-  a code part's `src/`, where the module files' names are the map.
+  per file and per sub-folder (S-8); people and agents read the same file. A folder in an area's `paths` may
+  add an `AGENTS.md` of rules only and a one-line `CLAUDE.md`, `@AGENTS.md`, both in its map ([folder AGENTS.md](../../tools/repo/docs/contracts/repo/folder-agents.md);
+  2026-12-19, design-81, the owner's 2026-12-18 interview: was none per folder). Other rules: root AGENTS.md or a role's
+  list ([§10](context.md)). Exempt: the owner's folder, generated or ignored folders, folders in a code part's `src/` (file names map).
 
 ## Length, splitting and generated lists
 
-- A doc holds one topic, aims under 100 lines and never passes 150 (S-4). A longer doc becomes a
-  folder of the same name, cut at its headings by `just split`: a `README.md` with the status line, the
+- A doc holds one topic, aims under 100 lines and never passes 150 (S-4: over the aim warns only for an always-loaded file, `lengths.alwaysLoaded`; over the limit fails everywhere). A longer doc becomes a folder of the same name, cut at its headings by `just split`: a `README.md` with the status line, the
   short answer and a map, then one file per part. Numbered headings keep their numbers.
 - Every index, map and board is generated from the files by `just lists`, committed, and opens with a
   line saying so. Nobody edits one by hand: the change that alters a file regenerates its lists, and

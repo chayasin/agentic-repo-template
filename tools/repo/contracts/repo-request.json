@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "One message section of a request file, docs/contracts/repo/request.md, version 0.1",
+  "type": "object",
+  "required": ["id", "time", "words"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^(msg|R)-[0-9]{8}-[1-9][0-9]*$",
+      "maxLength": 22
+    },
+    "time": {
+      "type": "string",
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+    },
+    "recorded": { "enum": ["hook", "hand"] },
+    "words": {
+      "type": "string",
+      "pattern": "\\S"
+    }
+  }
+}

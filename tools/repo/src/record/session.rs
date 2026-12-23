@@ -2,14 +2,13 @@ use super::header::{self, Fields};
 use super::{Written, text};
 use crate::branch::Ctx;
 use crate::fields::now_of;
+use crate::filing;
 use crate::lists::bare;
 use crate::tree::links::{Rewrite, rewrite_links};
 use regex::Regex;
 use serde_yaml_ng::Value;
 use std::sync::LazyLock;
 
-static YEAR: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\d{4}$").expect("re"));
-static MONTH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\d{2}$").expect("re"));
 static FILE: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^\d{4}-\d{2}-\d{2}-\d+-.+\.md$").expect("re"));
 static SLUG: LazyLock<Regex> =
@@ -24,30 +23,17 @@ pub struct Seen {
     now: String,
 }
 
-fn months(ctx: &Ctx, folder: &str) -> Result<Vec<String>, String> {
-    let mut found = Vec::new();
-    for year in text::names(&ctx.root.join(folder), &YEAR)? {
-        let dir = format!("{folder}/{year}");
-        for month in text::names(&ctx.root.join(&dir), &MONTH)? {
-            found.push(format!("{dir}/{month}"));
-        }
-    }
-    Ok(found)
-}
-
 fn seen(ctx: &Ctx, folder: &str) -> Result<Vec<Seen>, String> {
     let mut all = Vec::new();
-    for dir in months(ctx, folder)? {
-        for file in text::names(&ctx.root.join(&dir), &FILE)? {
-            let path = format!("{dir}/{file}");
-            let read = header::read(&text::read(&ctx.root, &path)?);
-            all.push(Seen {
-                date: header::get(&read.fields, "date"),
-                order: header::get(&read.fields, "order").parse().unwrap_or(0),
-                now: now_of(&read.body),
-                path,
-            });
-        }
+    for file in filing::files_where(&ctx.root, folder, &FILE) {
+        let path = format!("{folder}/{file}");
+        let read = header::read(&text::read(&ctx.root, &path)?);
+        all.push(Seen {
+            date: header::get(&read.fields, "date"),
+            order: header::get(&read.fields, "order").parse().unwrap_or(0),
+            now: now_of(&read.body),
+            path,
+        });
     }
     Ok(all)
 }
@@ -70,10 +56,9 @@ pub fn add(ctx: &Ctx, slug: &str, title: &str, date: &str) -> Result<Written, St
     let before = all
         .iter()
         .max_by(|a, b| (&a.date, a.order).cmp(&(&b.date, b.order)));
-    let dir = format!("{folder}/{}/{}", &date[..4], &date[5..7]);
     let order = all.iter().filter(|s| s.date == date).count() + 1;
-    let path = format!("{dir}/{date}-{order}-{slug}.md");
-    std::fs::create_dir_all(ctx.root.join(&dir)).map_err(|e| format!("{dir}: {e}"))?;
+    let name = format!("{date}-{order}-{slug}.md");
+    let path = filing::path_for(&ctx.root, &ctx.settings.filing, &folder, (date, &name));
     let now = before.map_or_else(|| FIRST_NOW.to_owned(), |b| carried(b, &path));
     let body = format!(
         "# {date} — {title}\n\n*Part of [Log — {month}](README.md).*\n\n1. \n\n## Now\n\n{now}\n"

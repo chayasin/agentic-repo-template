@@ -6,7 +6,7 @@ use toml::{Table, Value};
 
 const KINDS: [&str; 3] = ["dependencies", "dev-dependencies", "build-dependencies"];
 
-fn tables(manifest: &Table) -> Vec<&Table> {
+pub fn tables(manifest: &Table) -> Vec<&Table> {
     let mut found: Vec<&Table> = KINDS
         .iter()
         .filter_map(|k| manifest.get(*k).and_then(Value::as_table))

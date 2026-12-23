@@ -1,4 +1,4 @@
-use super::{Ctx, text};
+use super::{Ctx, history, text};
 
 fn page_of(stem: &str, name: &str) -> bool {
     let rest = name.strip_prefix(stem).and_then(|r| r.strip_prefix('-'));
@@ -10,6 +10,11 @@ fn page_of(stem: &str, name: &str) -> bool {
                         .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit())
             })
     })
+}
+
+fn split(ctx: &Ctx, path: &str) -> bool {
+    path.strip_prefix(&format!("{}/", ctx.place(|p| &p.adrs)))
+        .is_some_and(crate::filing::adr::is_split_page)
 }
 
 pub fn orphans(ctx: &Ctx, paths: &[String]) -> Vec<String> {
@@ -46,7 +51,7 @@ pub fn orphans(ctx: &Ctx, paths: &[String]) -> Vec<String> {
                 && !dir[answered.len() - 1..].contains('/')
                 && name.starts_with("answered-");
             let paged = stems.iter().any(|(d, s)| *d == dir && page_of(s, name));
-            in_done || month || paged
+            in_done || month || paged || split(ctx, f) || **f == history::index(ctx)
         })
         .filter(|f| text::is_generated(&ctx.read(f)))
         .map(|f| (*f).to_owned())

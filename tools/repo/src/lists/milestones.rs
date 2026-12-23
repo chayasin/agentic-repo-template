@@ -1,8 +1,8 @@
 use super::board::board;
 use super::pages::{Group, paged};
-use super::tasks::{Task, by_number, is_open, mark, tasks};
+use super::tasks::{Task, mark, tasks};
 use super::text::{framed, intro_of, relative};
-use super::{Ctx, Lists, done, ranges};
+use super::{Ctx, Lists, done, progress, ranges};
 use crate::settings::Milestone;
 
 pub const NOTE: &str =
@@ -36,7 +36,7 @@ pub fn arrow(ctx: &Ctx, t: &Task, base: &str) -> String {
     format!(" → {}", parts.join(", "))
 }
 
-fn open_line(ctx: &Ctx, t: &Task) -> String {
+pub(super) fn open_line(ctx: &Ctx, t: &Task) -> String {
     let waits = if t.state == "blocked" {
         format!(" — waits on {}", t.blocked_by.join(", "))
     } else {
@@ -50,42 +50,6 @@ fn open_line(ctx: &Ctx, t: &Task) -> String {
         t.title,
         arrow(ctx, t, ctx.place(|p| &p.tasks))
     )
-}
-
-fn group_order(order: &[String], seen: &[String]) -> Vec<String> {
-    let place = |g: &String| -> i64 {
-        let at = |list: &[String]| list.iter().position(|x| x == g).unwrap_or(0) as i64;
-        if g.is_empty() {
-            -1
-        } else if order.contains(g) {
-            at(order)
-        } else {
-            order.len() as i64 + at(seen)
-        }
-    };
-    let mut sorted = seen.to_vec();
-    sorted.sort_by_key(place);
-    sorted
-}
-
-fn grouped(ctx: &Ctx, open: &[Task], order: &[String]) -> Vec<Group> {
-    let mut seen: Vec<String> = Vec::new();
-    for t in open {
-        if !seen.contains(&t.group) {
-            seen.push(t.group.clone());
-        }
-    }
-    group_order(order, &seen)
-        .into_iter()
-        .map(|heading| {
-            let lines = open
-                .iter()
-                .filter(|t| t.group == heading)
-                .map(|t| open_line(ctx, t))
-                .collect();
-            Group { heading, lines }
-        })
-        .collect()
 }
 
 pub fn intro(ctx: &Ctx, file: &str) -> String {
@@ -106,24 +70,13 @@ fn milestone_list(ctx: &Ctx, all: &[Task], list: &str) -> Lists {
         .iter()
         .filter(|m| m.list == list)
         .collect();
-    let order: Vec<String> = mine
-        .iter()
-        .flat_map(|m| m.groups.clone().unwrap_or_else(|| vec![m.id.clone()]))
-        .collect();
-    let mut open: Vec<Task> = all
-        .iter()
-        .filter(|t| mine.iter().any(|m| m.id == t.milestone) && is_open(t))
-        .cloned()
-        .collect();
-    open.sort_by(by_number);
-    let groups = if open.is_empty() {
-        vec![Group {
+    let mut groups = progress::markdown::groups(ctx, all, &mine);
+    if groups.is_empty() {
+        groups.push(Group {
             heading: String::new(),
             lines: vec!["Nothing open.".into()],
-        }]
-    } else {
-        grouped(ctx, &open, &order)
-    };
+        });
+    }
     let path = format!("{}/{list}", ctx.place(|p| &p.tasks));
     let limit = ctx.repo.settings.filing.page_lines;
     paged(&path, (&intro(ctx, list), NOTE), &groups, limit)
@@ -145,19 +98,4 @@ pub fn lists(ctx: &Ctx) -> rusqlite::Result<Lists> {
     found.extend(done::lists(ctx, &all));
     found.extend(ranges::tasks(ctx, &all));
     Ok(found)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn groups_follow_the_milestone_order_then_the_order_seen() {
-        let order = vec!["B".to_string(), "A".to_string()];
-        let seen: Vec<String> = ["Z", "A", "", "B"]
-            .iter()
-            .map(|s| (*s).to_string())
-            .collect();
-        assert_eq!(group_order(&order, &seen), vec!["", "B", "A", "Z"]);
-    }
 }

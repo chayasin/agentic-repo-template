@@ -1,4 +1,10 @@
+pub mod areas;
+mod behind;
 pub mod branch;
+mod budget;
+mod cards;
+mod fence;
+mod gate;
 pub mod git;
 pub mod header;
 mod inbox;
@@ -6,13 +12,17 @@ pub mod kept;
 pub mod kinds;
 pub mod links;
 pub mod maps;
+mod merge;
 pub mod moves;
 pub mod owner;
+pub mod profiles;
 mod requirements;
+mod retold;
+mod roles;
 pub mod stale;
 mod structure;
 
-pub use structure::{Records, Structure, Texts, report};
+pub use structure::{Records, Structure, Texts, report, status_head, today, warnings};
 
 use crate::settings::Settings;
 use crate::walk::Tree;
@@ -63,12 +73,21 @@ pub fn run(repo: &Repo, message: &str) -> rusqlite::Result<Vec<Problem>> {
     problems.extend(maps::check(repo)?);
     problems.extend(kept::check(repo, message));
     problems.extend(owner::check(repo, message));
+    problems.extend(gate::check(repo, message));
     problems.extend(branch::check(repo));
     problems.extend(inbox::check(repo));
-    problems.extend(requirements::check(repo)?);
+    problems.extend(requirements::check(repo, message)?);
+    problems.extend(roles::check(repo));
+    problems.extend(areas::check(repo)?);
     problems.extend(stale::check(repo)?);
     problems.extend(structure::late(repo)?);
-    Ok(structure::excuse(repo, problems))
+    problems.extend(cards::check(repo));
+    problems.extend(fence::check(repo));
+    problems.extend(budget::check(repo)?);
+    problems.extend(behind::check(repo));
+    problems.extend(merge::check(repo));
+    problems.extend(profiles::check(repo));
+    Ok(profiles::apply(repo, structure::excuse(repo, problems)))
 }
 
 impl Repo<'_> {

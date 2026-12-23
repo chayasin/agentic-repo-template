@@ -154,7 +154,7 @@ pub fn capture(cwd: &Path, raw: &str) {
     let session = field(&root, "session_id")
         .and_then(shown)
         .unwrap_or_default();
-    let line = inbox::line(&session, &text::now_utc(), &words);
+    let line = inbox::line(&session, &text::now_utc(), &words, "hook");
     let stored = dir.as_ref().is_some_and(|d| inbox::store(d, &line).is_ok());
     if !stored {
         inbox::keep(dir.as_deref(), &line);

@@ -1,10 +1,9 @@
 use super::{Problem, Repo, git};
-use crate::branch::names::{Branch, parse};
-use crate::settings::Branches;
+use crate::branch::names::{Branch, Known, parse};
 use std::collections::HashSet;
 
-pub fn leaves_records_to_main(name: &str, branches: &Branches) -> bool {
-    !matches!(parse(name, branches), Branch::Main | Branch::Other)
+pub fn leaves_records_to_main(name: &str, known: &Known) -> bool {
+    !matches!(parse(name, known), Branch::Main | Branch::Other)
 }
 
 fn under_any(places: &[String], path: &str) -> bool {
@@ -14,7 +13,8 @@ fn under_any(places: &[String], path: &str) -> bool {
 }
 
 pub fn records_left_to_main(repo: &Repo) -> impl Fn(&str) -> bool {
-    let skip = leaves_records_to_main(&checked_branch(), &repo.settings.branches);
+    let known = Known::new(repo.root, repo.settings);
+    let skip = leaves_records_to_main(&checked_branch(), &known);
     let places = if skip { record_paths(repo) } else { Vec::new() };
     move |path| under_any(&places, path)
 }
@@ -46,7 +46,7 @@ fn task_ids(repo: &Repo) -> HashSet<String> {
     repo.files
         .iter()
         .filter_map(|path| crate::filing::task_parts(path.strip_prefix(&folder)?))
-        .map(|(letter, number)| format!("{}-{number}", letter.to_uppercase()))
+        .map(|(word, number)| crate::filing::id_of(&word, number))
         .collect()
 }
 
@@ -65,30 +65,37 @@ fn changed_paths(base: &str) -> Vec<String> {
     )
 }
 
-fn problem(path: &str, message: String) -> Problem {
+fn problem(path: &str, check: &'static str, message: String) -> Problem {
     Problem {
         path: path.to_owned(),
         line: 0,
-        check: "S-14",
+        check,
         message,
     }
 }
 
-fn work_problems(repo: &Repo, name: &str, base: &str, id: &str) -> Vec<Problem> {
+fn work_problems(repo: &Repo, name: &str, base: &str, id: Option<&str>) -> Vec<Problem> {
     let mut found = Vec::new();
-    if !task_ids(repo).contains(id) {
-        found.push(problem(
+    match id {
+        Some(id) if !task_ids(repo).contains(id) => found.push(problem(
             name,
+            "S-14 warn",
             format!("the branch names {id}, and no such task exists"),
-        ));
+        )),
+        Some(_) => {}
+        None => found.push(problem(
+            name,
+            "S-14 warn",
+            "the branch name is not in the convention (docs/workflow/branches.md)".to_owned(),
+        )),
     }
     let records = record_paths(repo);
     for path in changed_paths(base)
         .iter()
         .filter(|p| under_any(&records, p))
     {
-        let message = "a work branch never writes records; the main checkout does (ADR-0006)";
-        found.push(problem(path, message.to_owned()));
+        let message = "a work branch never writes records; the main checkout does (tadr-6)";
+        found.push(problem(path, "S-14", message.to_owned()));
     }
     found
 }
@@ -99,13 +106,12 @@ pub fn check(repo: &Repo) -> Vec<Problem> {
         return Vec::new();
     }
     let main = &repo.settings.branches.main;
-    match parse(&name, &repo.settings.branches) {
-        Branch::Other => vec![problem(
-            &name,
-            "the branch name is not in the convention (docs/workflow/branches.md)".to_owned(),
-        )],
-        Branch::Work { id } => work_problems(repo, &name, main, &id),
-        Branch::Hotfix { line, id } => work_problems(repo, &name, &format!("release/{line}"), &id),
+    match parse(&name, &Known::new(repo.root, repo.settings)) {
+        Branch::Other => work_problems(repo, &name, main, None),
+        Branch::Work { id } => work_problems(repo, &name, main, Some(&id)),
+        Branch::Hotfix { line, id } => {
+            work_problems(repo, &name, &format!("release/{line}"), Some(&id))
+        }
         Branch::Main | Branch::Release { .. } => Vec::new(),
     }
 }

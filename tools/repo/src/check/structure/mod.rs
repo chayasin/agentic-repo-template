@@ -1,3 +1,4 @@
+mod adrplace;
 mod adrs;
 mod arrows;
 mod comments;
@@ -5,8 +6,13 @@ mod config;
 mod crates;
 mod docs;
 mod entries;
+mod filed;
+mod flow;
+mod formats;
 mod hash;
 mod header;
+mod kindfiles;
+mod life;
 mod lines;
 mod questions;
 mod records;
@@ -22,6 +28,9 @@ use super::{Problem, Repo};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 pub use config::Structure;
+pub use crates::tables as dependency_tables;
+pub use filed::folder_date;
+pub use life::head as status_head;
 pub use records::Records;
 pub use texts::Texts;
 
@@ -29,13 +38,17 @@ pub fn early(repo: &Repo) -> Vec<Problem> {
     let mut problems = tree::placed(repo);
     problems.extend(tree::readme_only(repo));
     problems.extend(tree::names(repo));
-    problems.extend(tree::filed(repo));
+    problems.extend(filed::filed(repo));
     problems.extend(entries::check(repo));
+    problems.extend(flow::check(repo));
     problems.extend(docs::lengths(repo));
     problems.extend(docs::status_lines(repo));
+    problems.extend(life::check(repo));
     problems.extend(adrs::headers(repo));
     problems.extend(questions::headers(repo));
     problems.extend(tasks::headers(repo));
+    problems.extend(kindfiles::check(repo));
+    problems.extend(formats::check(repo));
     problems.extend(sessions::headers(repo));
     problems.extend(sessions::now_length(repo));
     problems
@@ -67,7 +80,7 @@ fn civil(days: i64) -> (i64, i64, i64) {
     (yoe + era * 400 + i64::from(month <= 2), month, day)
 }
 
-fn today() -> String {
+pub fn today() -> String {
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());
@@ -75,8 +88,7 @@ fn today() -> String {
     format!("{y:04}-{m:02}-{d:02}")
 }
 
-fn excused(repo: &Repo, problem: &Problem, today: &str) -> bool {
-    let list = &repo.settings.structure.exceptions.list;
+fn excused(list: &[super::gate::Excuse], problem: &Problem, today: &str) -> bool {
     list.iter().any(|e| {
         problem.check.starts_with(e.check.as_str())
             && problem.path == e.path
@@ -86,15 +98,28 @@ fn excused(repo: &Repo, problem: &Problem, today: &str) -> bool {
 
 pub fn excuse(repo: &Repo, problems: Vec<Problem>) -> Vec<Problem> {
     let today = today();
+    let list = super::gate::exceptions(repo);
     problems
         .into_iter()
-        .filter(|p| !excused(repo, p, &today))
+        .filter(|p| !excused(&list, p, &today))
         .collect()
 }
 
-fn is_warning(repo: &Repo, problem: &Problem) -> bool {
-    let warn_only = &repo.settings.structure.warn_only.checks;
+fn is_warning(warn_only: &[String], problem: &Problem) -> bool {
     problem.check.ends_with("warn") || warn_only.iter().any(|c| c == problem.check)
+}
+
+pub fn warnings(repo: &Repo, problems: &[Problem]) -> Vec<(String, usize)> {
+    let mut found: Vec<(String, usize)> = Vec::new();
+    let warn_only = super::gate::warn_only(repo);
+    for p in problems.iter().filter(|p| is_warning(&warn_only, p)) {
+        let rule = p.check.split(' ').next().unwrap_or(p.check);
+        match found.iter_mut().find(|(r, _)| r == rule) {
+            Some(seen) => seen.1 += 1,
+            None => found.push((rule.to_owned(), 1)),
+        }
+    }
+    found
 }
 
 pub fn report(repo: &Repo, problems: &[Problem]) -> bool {
@@ -106,7 +131,11 @@ pub fn report(repo: &Repo, problems: &[Problem]) -> bool {
         };
         println!("{}{line}  {}  {}", p.path, p.check, p.message);
     }
-    let warnings = problems.iter().filter(|p| is_warning(repo, p)).count();
+    let warn_only = super::gate::warn_only(repo);
+    let warnings = problems
+        .iter()
+        .filter(|p| is_warning(&warn_only, p))
+        .count();
     let failures = problems.len() - warnings;
     println!("structure: {failures} failures, {warnings} warnings");
     failures == 0

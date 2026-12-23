@@ -4,7 +4,7 @@ use super::ranges::{Entry, maps};
 use super::records::{Rec, within};
 use super::text::{framed, intro_of, pipes};
 use super::{Ctx, Lists};
-use crate::filing::question_number;
+use crate::filing::number;
 use regex::Regex;
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -25,7 +25,7 @@ pub struct Question {
 
 fn question(rec: Rec, folder: &str) -> Question {
     let file = rec.rel(folder).to_string();
-    let number = question_number(&file).and_then(|n| i64::try_from(n).ok());
+    let number = number(&file).and_then(|n| i64::try_from(n).ok());
     let number = number.unwrap_or(0);
     Question {
         id: rec.text("id"),
@@ -40,7 +40,7 @@ fn question(rec: Rec, folder: &str) -> Question {
 
 pub fn questions(db: &rusqlite::Connection, folder: &str) -> rusqlite::Result<Vec<Question>> {
     let mut recs = within(db, "question", folder)?;
-    recs.retain(|r| question_number(r.file()).is_some());
+    recs.retain(|r| number(r.file()).is_some());
     Ok(recs.into_iter().map(|r| question(r, folder)).collect())
 }
 

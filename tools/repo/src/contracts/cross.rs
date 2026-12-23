@@ -1,5 +1,6 @@
+use super::load::EXAMPLE;
 use super::load::{Doc, Files};
-use super::schema::{pair, stem, uri};
+use super::schema::{stem, uri};
 use serde_json::Value;
 use std::collections::HashMap;
 
@@ -76,9 +77,9 @@ fn reached(files: &Files) -> Vec<bool> {
     let known = index(files);
     let mut seen = vec![false; files.schemas.len()];
     let mut queue: Vec<usize> = files
-        .fixtures
+        .examples
         .iter()
-        .filter_map(|f| pair(files, f).map(|p| p.schema))
+        .filter_map(|e| files.schema_of(&e.rel, EXAMPLE))
         .collect();
     while let Some(i) = queue.pop() {
         if std::mem::replace(&mut seen[i], true) {
@@ -103,13 +104,16 @@ fn duplicates(files: &Files) -> Vec<String> {
     problems
 }
 
-pub fn check(files: &Files) -> Vec<String> {
+pub fn check(files: &Files, tool: bool) -> Vec<String> {
     let mut problems = duplicates(files);
+    if tool && files.examples.is_empty() && files.cases.is_empty() {
+        return problems;
+    }
     let seen = reached(files);
     for (doc, seen) in files.schemas.iter().zip(seen) {
         if !seen {
             problems.push(format!(
-                "{}: no fixture uses this schema and no schema with a fixture refers to it",
+                "{}: no example uses this schema and no schema with an example refers to it",
                 doc.name
             ));
         }

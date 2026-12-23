@@ -17,6 +17,7 @@ pub struct Line {
     pub name: String,
     pub at: String,
     pub prompt: String,
+    pub by: &'static str,
 }
 
 fn parse(raw: &str, name: &str) -> Result<Line, String> {
@@ -32,6 +33,11 @@ fn parse(raw: &str, name: &str) -> Result<Line, String> {
         name: name.to_owned(),
         at: at.ok_or_else(|| format!("an inbox line has no time: {raw}"))?,
         prompt: get("prompt").ok_or_else(|| format!("an inbox line has no prompt: {raw}"))?,
+        by: if get("by").as_deref() == Some("hook") {
+            "hook"
+        } else {
+            "hand"
+        },
     })
 }
 
@@ -40,10 +46,10 @@ pub(super) fn apply(ctx: &Ctx, lines: &[Line]) -> Result<Flushed, String> {
     let mut files: BTreeMap<String, Target> = BTreeMap::new();
     let (mut ids, mut last_path) = (Vec::new(), String::new());
     for line in lines {
-        let (date, time) = (&line.at[..10], &line.at[11..16]);
+        let date = &line.at[..10];
         let (id, path) = request::place(ctx, &mut files, &folder, date)?;
         let target = files.get_mut(&path).ok_or("no target")?;
-        target.push(&id, time, &line.prompt);
+        target.push(&id, line);
         ids.push(id);
         last_path = path;
     }

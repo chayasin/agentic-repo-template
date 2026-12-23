@@ -4,11 +4,11 @@
 
 ## 6. Agents
 
-- Read [status.md](../status.md), then the task, then your role's list in
-  [conventions §10](../conventions/context.md), then only what `just find` and `just related` give
+- Read [status.md](../status.md), then the task, then your role's file in
+  [docs/roles/](../roles/README.md), then only what `just find` and `just related` give
   ([tools/repo](../../tools/repo/README.md)).
 - A subagent's brief has four parts: its role, the task, the related files, the limits; the role's list
-  is named, never copied ([conventions §10](../conventions/context.md)).
+  is named, never copied ([conventions §10](../conventions/context.md#a-tasks-prompt)).
 - One task per branch, one branch and one worktree per agent ([§10](branches.md)). On `main` only
   the record commands commit; code and docs reach it by `just land`, after the review agent's word.
   **The reviewer gives its verdict with `just review <ID> approve|changes "<notes>"` and never lands.**
@@ -31,29 +31,9 @@
 
 ## Every brief's lines
 
-A brief names the role and the task ([conventions §10](../conventions/context.md)); these hold for
-every agent of the role, so a brief does not repeat them. Each was added after something went wrong.
-
-**Builder**
-
-- Work as [§6](#6-agents) says: `just start`, `just commit`, no landing, no push.
-- Never read or print a secrets file; a script that needs a secret loads it and prints nothing.
-- Stream a large file, never load one whole: the machine is shared with other builders.
-- Others work at once: keep to your task's files and one narrow seam; the brief names who owns the rest.
-- Do not start a multi-day run: write its script, report the command ([long jobs](#long-jobs)).
-- Report: the commit, the numbers measured (not estimated), what failed, what is left.
-
-**Reviewer**
-
-- Check the claims against the data, not only the diff: query the output read-only, hand-count a sample.
-- Approve unless there is a real defect; a small issue goes in the notes as a follow-up.
-- Build only when needed, in your own build folder ([builds](#builds-and-disk)).
-- Report the verdict in a few lines; the findings go in the review notes.
-
-**Coordinator**, the session in the main checkout
-
-- Land, stop idle agents and start unblocked work as [§6](#6-agents) says.
-- Hand each finding to the builder whose task fixes it, with the evidence file.
+A brief names the role and the task; the lines every agent of a role follows are in its file in
+[docs/roles/](../roles/README.md), so a brief does not repeat them.
+*2026-12-19, design-79: the builder, reviewer and coordinator lines moved there.*
 
 ## Long jobs
 
@@ -89,9 +69,9 @@ write**, test first, in `tools/`.
 | Checking links, lengths, maps, status lines, names and records | `just check structure` |
 | Moving a file or splitting a doc, then fixing every link | `just move`, `just split` |
 | Recording the owner's message | the `UserPromptSubmit` hook (`repo request --hook`); by hand `just request`, the quote on its input |
-| A new ADR with the next free number | `just adr "<title>"` |
-| A new question; closing it with its answer | `just ask "<title>" < body` (body on stdin: Now, Choices, Recommendation), `just answer Q-n …` |
-| A new task; closing it | `just task M1 "<title>"`, `just done D-n "<result>"` (paths after the last ";" that exist go into `result:`; others are reported) |
+| A new ADR with the next free number | `just adr "<title>" --topic <topic>`: file `YYYY/MM/adr-<n>-<slug>.md` by its date, id `adr-<n>` (in the template: `template/tadr-<n>-<slug>.md`) |
+| A new question; closing it with its answer | `just ask "<title>" < body` (body on stdin: Now, Choices, Recommendation), `just answer question-n …` |
+| A new task, with its brief and claim or close in the same commit; closing it | `just task M1 "<title>" --kind <kind> --body --claim < brief` (or `--done "<result>"`); `just land` closes its task, `just done <ID> "<result>"` only when nothing lands (paths after the last ";" that exist go into `result:`; others are reported) |
 | A new session, the last one's Now carried forward | `just session <slug> "<title>"` |
 | Every list, the board and `status.md` | `just lists` |
 | The commit: the checks, then the message | `just commit <message file>` |

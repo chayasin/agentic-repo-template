@@ -1,34 +1,44 @@
+mod adapt;
 mod branch;
 mod build;
+mod cache;
 mod check;
 mod code;
+mod commands;
 mod context;
 mod contracts;
 mod fields;
 mod filing;
 mod guard;
+mod ids;
 mod kinds;
 mod ledger;
 mod lists;
 mod markdown;
 mod messages;
+mod pocs;
 mod queries;
 mod read;
 mod record;
+mod roles;
 mod search;
 mod settings;
+mod stale;
 mod store;
 mod tree;
+mod views;
 mod walk;
+mod workkinds;
 
 use std::path::Path;
 use std::time::Instant;
 
-const DATABASE: &str = ".index/index-10.sqlite";
+const DATABASE: &str = ".index/index-11.sqlite";
 
 struct Session {
     db: rusqlite::Connection,
     settings: settings::Settings,
+    ids: ids::Ids,
     tree: walk::Tree,
     built: build::Built,
 }
@@ -61,82 +71,18 @@ fn refresh(root: &Path) -> Result<Session, String> {
     let tree = walk::walk(root, &settings.skipped_folders.names);
     trace.lap("walk");
     let kinds = kinds::Kinds::new(&settings);
-    let built = build::build(&mut db, root, &tree, &kinds).map_err(|e| e.to_string())?;
+    let ids = ids::Ids::new(&settings, root);
+    let built = build::build(&mut db, root, &tree, (&kinds, &ids)).map_err(|e| e.to_string())?;
     trace.lap("build");
+    adapt::refresh(&db, root, &settings.branches.main).map_err(|e| e.to_string())?;
+    trace.lap("items");
     Ok(Session {
         db,
         settings,
+        ids,
         tree,
         built,
     })
-}
-
-fn flag(args: &[String], name: &str) -> Option<String> {
-    let at = args.iter().position(|a| a == &format!("--{name}"))?;
-    args.get(at + 1).cloned()
-}
-
-fn find(session: &Session, args: &[String]) -> Result<(), String> {
-    let (words, rest) = search::words_and_flags(args);
-    record::check_flags(rest, &[("kind", true), ("status", true), ("under", true)])?;
-    let filter = search::Filter {
-        kind: flag(args, "kind"),
-        status: flag(args, "status"),
-        under: flag(args, "under"),
-    };
-    for hit in search::find(&session.db, &words, &filter).map_err(|e| e.to_string())? {
-        println!(
-            "{}:{}  {}  · {}",
-            hit.path, hit.line, hit.heading, hit.snippet
-        );
-    }
-    Ok(())
-}
-
-fn show(lines: impl IntoIterator<Item = String>) -> Result<bool, String> {
-    for line in lines {
-        println!("{line}");
-    }
-    Ok(true)
-}
-
-fn ask(session: &Session, command: &str, args: &[String]) -> Result<bool, String> {
-    let value = args.first().map_or("", String::as_str);
-    let db = &session.db;
-    match command {
-        "related" => {
-            record::check_flags(args.get(1..).unwrap_or(&[]), &[("all", false)])?;
-            let all = args.iter().any(|a| a == "--all");
-            let found = queries::related(db, value, all).map_err(|e| e.to_string())?;
-            show(found.iter().map(queries::show))
-        }
-        "symbol" => {
-            let found = queries::symbol(db, value).map_err(|e| e.to_string())?;
-            show(found.iter().map(queries::show))
-        }
-        _ => show(queries::sql(db, value)?),
-    }
-}
-
-fn requirements(session: &Session, command: &str, args: &[String]) -> Result<bool, String> {
-    if command == "reqs" {
-        record::check_flags(args, &[("state", true), ("area", true)])?;
-        return show(ledger::show::list(&session.db, args)?);
-    }
-    let id = args.first().ok_or("usage: req RQ-<n>")?;
-    show(ledger::show::story(&session.db, Path::new("."), id)?)
-}
-
-fn check(session: &Session, args: &[String]) -> Result<bool, String> {
-    record::check_flags(args, &[("message", true)])?;
-    let message = match flag(args, "message") {
-        Some(file) => std::fs::read_to_string(&file).map_err(|e| format!("{file}: {e}"))?,
-        None => String::new(),
-    };
-    let root = Path::new(".");
-    let repo = check::Repo::new(&session.db, &session.settings, &session.tree, root);
-    let problems = check::run(&repo, &message).map_err(|e| e.to_string())?;
-    Ok(check::report(&repo, &problems))
 }
 
 fn run(command: &str, args: &[String]) -> Result<bool, String> {
@@ -154,18 +100,20 @@ fn run(command: &str, args: &[String]) -> Result<bool, String> {
             );
             Ok(true)
         }
-        "find" => find(&session, args).map(|()| true),
-        "related" | "symbol" | "sql" => ask(&session, command, args),
+        "find" => commands::find(&session, args).map(|()| true),
+        "related" | "symbol" | "sql" => commands::ask(&session, command, args),
         "context" => {
             let role = args.get(1).map(String::as_str);
-            context::run(&session.db, Path::new("."), args.first().map_or("", String::as_str), role)
+            context::run(&session, Path::new("."), args.first().map_or("", String::as_str), role)
         }
-        "req" | "reqs" => requirements(&session, command, args),
-        "check" => check(&session, args),
+        "req" | "reqs" => commands::requirements(&session, command, args),
+        "check" => commands::check(&session, args),
         "lists" => lists::command(&session),
+        "stale" => stale::command(&session),
         "next" => lists::next(&session, args),
+        "progress" => lists::progress::command(&session, args),
         _ => Err(
-            "usage: index | find \"<words>\" [--kind k] [--status s] [--under path] | related <path or ID> [--all] | context <ID> [role] | symbol <name> | sql \"<select>\" | check [--message <file>] | req RQ-<n> | reqs [--state s] [--area a] | lists | next [n]".into(),
+            "usage: index | find \"<words>\" [--kind k] [--status s] [--under path] | related <path or ID> [--all] | context <ID> [role] | symbol <name> | sql \"<select>\" | check [--message <file>] | req req-<n> | reqs [--state s] [--area a] | lists | stale | next [n] | progress [milestone or task ID] [--json]".into(),
         ),
     }
 }
@@ -178,6 +126,7 @@ fn main() {
     match command {
         "guard" => std::process::exit(guard::run(rest)),
         "contracts" => std::process::exit(contracts::run(Path::new("."))),
+        "cached" => std::process::exit(cache::run(rest)),
         _ => {}
     }
     if let Some(code) = branch::dispatch(command, rest) {
@@ -186,7 +135,7 @@ fn main() {
     if let Some(code) = record::dispatch(command, rest) {
         std::process::exit(code);
     }
-    if ["move", "split", "regroup", "file-by-id"].contains(&command) {
+    if ["move", "split", "regroup", "move-to-dates"].contains(&command) {
         std::process::exit(tree::run(command, rest));
     }
     match run(command, rest) {

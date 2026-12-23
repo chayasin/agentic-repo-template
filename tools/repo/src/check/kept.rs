@@ -24,8 +24,8 @@ pub fn compare_base(main: &str) -> Option<String> {
 }
 
 fn parts(id: &str) -> Option<(String, u64)> {
-    let (stamp, k) = id.strip_prefix("R-")?.split_once('-')?;
-    Some((stamp.to_owned(), k.parse().ok()?))
+    let (stamp, k) = crate::messages::split(id)?;
+    Some((stamp.to_owned(), k))
 }
 
 fn ascending(old: &str, rest: &str) -> Option<usize> {
@@ -51,7 +51,7 @@ fn grows(then: &str, now: &str) -> bool {
     let Some(rest) = new.strip_prefix(old) else {
         return false;
     };
-    if !(rest.is_empty() || rest.starts_with("\n## R-")) {
+    if !(rest.is_empty() || rest.starts_with("\n## R-") || rest.starts_with("\n## msg-")) {
         return false;
     }
     let Some(added) = ascending(old, rest) else {
@@ -118,11 +118,17 @@ fn rule_numbers(base: &str) -> Vec<Problem> {
                 line: 0,
                 check: "S-9",
                 message: format!(
-                    "rule \"{title}\" moved from {was} to {number}; rules keep their number"
+                    "rule \"{title}\" moved from {was} to {number}; rules keep their number, or the commit says Renumber: AGENTS.md"
                 ),
             })
         })
         .collect()
+}
+
+fn renumbers(message: &str, path: &str) -> bool {
+    message
+        .lines()
+        .any(|line| line.strip_prefix("Renumber: ").map(str::trim) == Some(path))
 }
 
 pub fn check(repo: &Repo, message: &str) -> Vec<Problem> {
@@ -140,6 +146,8 @@ pub fn check(repo: &Repo, message: &str) -> Vec<Problem> {
     let wider: [(&str, &[Change]); 2] = [(&wide, &wide_changes), ("HEAD", &from_head)];
     let mut problems = quote_edits(&kinds, if wide == base { &sides } else { &wider });
     problems.extend(moves::check(&kinds, &base, &all, trailer));
-    problems.extend(rule_numbers(&base));
+    if !renumbers(message, "AGENTS.md") {
+        problems.extend(rule_numbers(&base));
+    }
     problems
 }

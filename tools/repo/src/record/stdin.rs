@@ -1,6 +1,8 @@
 use std::io::{IsTerminal, Read};
 
 const USAGE: &str = "printf '%s' \"<the owner's words>\" | just request <slug> \"<summary>\"";
+pub const TASK_USAGE: &str =
+    "just task <milestone> \"<title>\" --body < what it needs, and where the result goes";
 pub const ASK_USAGE: &str = "just ask \"<title>\" < body, the body holding ## Now (the state), ## Choices (each with its effect) and ## Recommendation";
 
 pub fn quote_from(

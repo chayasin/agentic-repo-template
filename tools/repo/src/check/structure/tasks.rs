@@ -2,6 +2,7 @@ use super::records::Rec;
 use super::shared::{bare, name_of, problem};
 use crate::check::{Problem, Repo, git, kept};
 use crate::filing;
+use crate::record::goals;
 use regex::Regex;
 use std::cell::LazyCell;
 use std::collections::{HashMap, HashSet};
@@ -21,6 +22,9 @@ struct Task<'a> {
     blocked_by: usize,
     next: f64,
     done: String,
+    parent: String,
+    opened: String,
+    started: String,
 }
 
 fn read<'a>(path: &'a str, h: &Rec, letter: &str, number: u64) -> Task<'a> {
@@ -36,6 +40,9 @@ fn read<'a>(path: &'a str, h: &Rec, letter: &str, number: u64) -> Task<'a> {
         blocked_by: h.count("blocked_by"),
         next: h.number("next"),
         done: h.text("done"),
+        parent: h.text("parent"),
+        opened: h.text("opened"),
+        started: h.text("started"),
     }
 }
 
@@ -58,7 +65,7 @@ fn is_new(fresh: &Fresh, path: &str) -> bool {
 
 fn name_problems(repo: &Repo, t: &Task, fresh: &Fresh) -> Vec<String> {
     let mut found = Vec::new();
-    if t.id != format!("{}-{}", t.letter.to_uppercase(), t.number) {
+    if t.id != filing::id_of(&t.letter, t.number) {
         found.push(format!("the id {} does not match the file name", t.id));
     }
     if t.heading != format!("{} — {}", t.id, t.title) {
@@ -70,7 +77,11 @@ fn name_problems(repo: &Repo, t: &Task, fresh: &Fresh) -> Vec<String> {
             "the milestone {} is not in the settings",
             t.milestone
         )),
-        Some(m) if m.prefix.to_lowercase() != t.letter && is_new(fresh, t.path) => {
+        Some(m)
+            if t.letter.len() == 1
+                && m.prefix.to_lowercase() != t.letter
+                && is_new(fresh, t.path) =>
+        {
             found.push(format!("{}'s task IDs start {}-", t.milestone, m.prefix));
         }
         Some(_) => {}
@@ -124,6 +135,37 @@ fn shared(all: &[Task], t: &Task, same: &HashMap<(String, u64), Vec<usize>>) -> 
     found
 }
 
+fn parent_problems(all: &[Task], t: &Task) -> Vec<String> {
+    let mut found = Vec::new();
+    for (key, value) in [("opened", &t.opened), ("started", &t.started)] {
+        if !value.is_empty() && !DATE.is_match(value) {
+            found.push(format!("{key} is not a date (YYYY-MM-DD)"));
+        }
+    }
+    if t.parent.is_empty() {
+        return found;
+    }
+    let parent_of = |id: &str| {
+        let one = all.iter().find(|o| o.id == id);
+        one.map(|o| o.parent.as_str()).filter(|p| !p.is_empty())
+    };
+    if !all.iter().any(|o| o.id == t.parent) {
+        found.push(format!("the parent {} is not a task", t.parent));
+        return found;
+    }
+    let above = goals::climb(&t.id, parent_of);
+    if above.cyclic {
+        found.push(format!("{} sits in a cycle of parents", t.id));
+    } else if above.chain.len() > goals::MOST_ABOVE {
+        found.push(format!(
+            "{} goals above it; goals nest at most {} deep",
+            above.chain.len(),
+            goals::MOST_ABOVE
+        ));
+    }
+    found
+}
+
 pub fn headers(repo: &Repo) -> Vec<Problem> {
     let prefix = format!("{}/", bare(&repo.settings.places.tasks));
     let mut all = Vec::new();
@@ -145,7 +187,8 @@ pub fn headers(repo: &Repo) -> Vec<Problem> {
         let messages = name_problems(repo, t, &fresh)
             .into_iter()
             .chain(shared(&all, t, &same))
-            .chain(state_problems(repo, t));
+            .chain(state_problems(repo, t))
+            .chain(parent_problems(&all, t));
         found.extend(messages.map(|m| problem(t.path, 0, "S-5", m)));
     }
     found
