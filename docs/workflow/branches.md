@@ -92,6 +92,13 @@ that leaves the clone as it was. (2026-12-23, fix-129.)
 Read the staged diff, commit it there with an `Owner-Approved:` line, and run `just check`: it must
 give 0 failures. Push on the owner's word.
 
+**Its versions.** *2026-12-24, design-95.* Before the copy, a new version at the top of
+[template-changelog.md](../reference/template-changelog.md); after the public commit,
+`git tag -a vX.Y.Z` there by hand, with that entry as its message. Not `just release`: it lists landed
+tasks, and the copy holds none. The version and the tag's push are the owner's. Each
+release tag has its migration, `docs/migrations/<X.Y.Z>.md` (tadr-12); v0.2.0 is the exception:
+upgrades are out of scope (msg-20261222-19).
+
 **What the copy is**
 
 - **Left out:** this repo's own work: `records/`, `poc/`, the body of `docs/status.md`; and the tool's
