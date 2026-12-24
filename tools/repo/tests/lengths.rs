@@ -93,6 +93,22 @@ fn over_the_limit_an_always_loaded_file_fails() {
 }
 
 #[test]
+fn an_adr_has_no_aim_of_its_own_and_fails_over_the_limit_as_every_doc_does() {
+    let dir = tree();
+    let root = dir.path();
+    doc(root, "docs/adr/template/tadr-1-t.md", 90);
+    let (_, text) = check(root);
+    assert!(!text.contains("tadr-1-t.md  S-4"), "{text}");
+    doc(root, "docs/adr/template/tadr-1-t.md", 147);
+    let (ok, text) = check(root);
+    assert!(!ok, "{text}");
+    assert_has(
+        &text,
+        &["docs/adr/template/tadr-1-t.md  S-4  151 lines, over the limit of 150"],
+    );
+}
+
+#[test]
 fn with_always_loaded_absent_every_file_warns_over_the_aim_and_fails_over_the_limit() {
     let dir = tree();
     let root = dir.path();

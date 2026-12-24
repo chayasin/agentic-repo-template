@@ -6,10 +6,11 @@ pub const TEMPLATE: &str = "template";
 
 static FLAT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(\d{4})-[a-z0-9-]+\.md$").expect("re"));
-static DATED: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^\d{4}/\d{2}/(?:\d{2}/)?adr-(\d+)-[a-z0-9-]+\.md$").expect("re"));
+static DATED: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^\d{4}/\d{2}/(?:\d{2}/)?adr-([1-9]\d*)-[a-z0-9-]+\.md$").expect("re")
+});
 static OWN: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"^template/tadr-(\d+)-[a-z0-9-]+\.md$").expect("re"));
+    LazyLock::new(|| Regex::new(r"^template/tadr-([1-9]\d*)-[a-z0-9-]+\.md$").expect("re"));
 static NAME: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^(?:\d{4}|t?adr-\d+)-[a-z0-9-]+\.md$").expect("re"));
 static SPLIT: LazyLock<Regex> = LazyLock::new(|| {
@@ -78,6 +79,9 @@ mod tests {
             "tadr-15-x.md",
             "template/adr-15-x.md",
             "2026/12/tadr-15-x.md",
+            "2026/12/adr-032-x.md",
+            "template/tadr-032-x.md",
+            "template/tadr-0-x.md",
             "template/2026/tadr-1-x.md",
         ] {
             assert_eq!(number(no), None, "{no}");

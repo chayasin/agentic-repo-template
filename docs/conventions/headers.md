@@ -12,7 +12,7 @@ milestone: M1
 state: open
 title: Sketch the first screens
 result: docs/design/screens.md
-from: [2026-11-30-first-screens]
+from: [msg-20261130-4]
 blocked_by: []
 next: 1
 ---
@@ -31,7 +31,7 @@ result in a line here.
 |---|---|
 | Request | `date`, `order` (the session's number in the day; 0 for a day with no session), `messages` (how many it holds; the next day's `k` comes from the day's counters, never from counting headings). The body is the messages: each a section `## msg-YYYYMMDD-k · HH:MM` (UTC) with its words word for word inside a fenced block longer than any backtick run in them; the file only grows, by whole sections, and `messages` only rises (S-9) |
 | Question | `id`, `title`, `state` (open, answered, dropped), `asked`, `answered`. The body has `# question-n — title`, then Now, Choices, Recommendation, and once answered, Answer and Went to; the lists are built from these sections |
-| Task | `id` (`feat-102`), `kind` (a kind file's name, the ID's word the day it opened; it may change later, the ID never does), `milestone`, `state` (open, claimed, blocked, done, dropped), `title`, `parent` (the goal task it sits under; optional; [tracking as a tree](#tracking-as-a-tree)), `result` (a path, a list of them, or words such as "an ADR"), `from` (the IDs of the owner's messages that led to it, `msg-20261130-4`), `blocked_by` (IDs, or `owner`; needed when blocked), `for` (the requirements it serves, `req-12`; optional, `just task … --for req-12`; also `--kind <kind>`, `--parent <ID>` and `--blocked-by <ID>`, repeatable), `undoes` (the tasks it reverses; set by `just drop`), `next` (its place in the board's Next, unique among open tasks; optional), `opened` (the date `just task` made it), `started` (the date the claim, or `just start`, set it; gone when `just abandon` frees it), `done` (the date it was done or dropped), `alias` (its old ID, `D-61`, set by the move so `just find D-61` finds it; never written by `just task`); the three dates are `YYYY-MM-DD`, UTC |
+| Task | `id` (`feat-102`), `kind` (a kind file's name, the ID's word the day it opened; it may change later, the ID never does), `milestone`, `state` (open, claimed, blocked, done, dropped), `title`, `parent` (the goal task it sits under; optional; [tracking as a tree](#tracking-as-a-tree)), `result` (a path, a list of them, or words such as "an ADR"), `from` (the IDs of what led to it: the owner's messages, `msg-20261130-4`, and tasks of kind `retro`, `retro-3`; optional, `just task … --from <ID>`, repeatable), `blocked_by` (IDs, or `owner`; needed when blocked), `for` (the requirements it serves, `req-12`; optional, `just task … --for req-12`; also `--kind <kind>`, `--parent <ID>` and `--blocked-by <ID>`, repeatable), `undoes` (the tasks it reverses; set by `just drop`), `next` (its place in the board's Next, unique among open tasks; optional), `opened` (the date `just task` made it), `started` (the date the claim, or `just start`, set it; gone when `just abandon` frees it), `done` (the date it was done or dropped), `alias` (its old ID, `D-61`, set by the move so `just find D-61` finds it; never written by `just task`); the three dates are `YYYY-MM-DD`, UTC |
 | Requirement | `id` (`req-12`), `title`, `state` (wanted, met, dropped), `area` (its folder). The body has `# req-n — title`, `## Now` (true today, rewritten by each event) and `## History` (append-only lines `- date · msg-YYYYMMDD-k · added, changed, dropped, restored or met · words`; the last one gives the state, S-15) ([requirements](../design/requirements.md)) |
 | Session | `date`, `order` (its place in the day; the `<n>` in its file name), `title`. The body has `# date — title`, what happened, and `## Now`, where things stand; the latest one's is the Now of `status.md`, and `just session` carries it into the next |
 | ADR | `id` (`adr-15`; its file `docs/adr/YYYY/MM/adr-15-<slug>.md` by `date`; the template's own `tadr-15`, in `docs/adr/template/`), `status`, `date`, `topic` (one of the settings' `adrs.topics`), `summary` (its row in the index), `status_note`, `amends`, `superseded_by`. The title is the `#` heading; the `- **Status:**` line below it must agree with the header (S-5) |
@@ -40,7 +40,7 @@ result in a line here.
 
 ## Tracking as a tree
 
-Milestone → goal → task → steps. A **goal** is a task of kind `goal`; `parent` names it (`just parent` and `--parent` set the kind). Its state is its own: `just done` refuses it while a child is open (dropped counts as closed).
+Milestone → goal → task → steps. A **goal** is a task of kind `goal`; `parent` names it (`just parent` and `--parent` set the kind; a `retro` task is refused). Its state is its own: `just done` refuses it while a child is open (dropped counts as closed).
 
 | Level | Where | Rule |
 |---|---|---|

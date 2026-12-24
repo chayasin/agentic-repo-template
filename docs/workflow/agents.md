@@ -16,6 +16,8 @@
   checkout, once the head is approved; lands go one at a time ([§10](branches.md)). A push or a pull
   request waits for the owner.
 - Before a commit: `just check`, or `just commit <message file>`, which runs it.
+- Each builder keeps scratch files, the commit message file among them, in a folder of its own:
+  on 2026-12-24 two shared a file and one commit got the other's message.
 - `gh auth switch -u {{GITHUB_ACCOUNT}}` before any `gh` command here ([AGENTS.md rule 8](../../AGENTS.md)).
 - When a decision is the owner's, stop and ask, with the details; do not guess it. Otherwise go on.
   Work that does not depend on the answer may go on, written on the recommendation and marked as such.

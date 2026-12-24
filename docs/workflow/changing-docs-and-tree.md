@@ -2,6 +2,7 @@
 
 *Part of [Workflow — how work moves from an idea to `main`](README.md). Every folder's `README.md`,
 read by people and agents, is kept in the same change, and a role's reading list with it.*
+*2026-12-24, fix-134: an ADR may link the superseded ADR it replaced (S-11); the owner, msg-20261224-18.*
 
 ## 7. When a doc changes
 
@@ -13,7 +14,7 @@ writes `status.md` from them ([AGENTS.md rule 6](../../AGENTS.md)). The kinds an
 |---|---|---|
 | A doc is added | Its kind's folder and a status line; a row in its folder's `README.md`; a link from the task that made it; a path in a role file's `reads` ([docs/roles/](../roles/README.md)) if a role must read it | A doc in no map; no status line |
 | Its meaning changes | Its own dated line under the status line, never another task's line edited ([conventions §8](../conventions/docs.md)). If it was accepted, it goes back to proposed and the owner is asked. A decision changes by an ADR first | The owner's review |
-| It is superseded | Status `superseded`, naming what replaced it; live docs link the new one; the old file stays | A live doc linking a superseded one |
+| It is superseded | Status `superseded`, naming what replaced it; live docs link the new one; the old file stays | A live doc linking a superseded one; an ADR may link the ADR it replaced |
 | It is renamed or moved | `just move`, and nothing else in that change (§8) | A broken link |
 | It grows past 150 lines | `just split`, text unchanged; edits come in the next change | A doc over 150 lines |
 | It is deleted | Only a draft never accepted, or a generated file, with the links to it. A request, an ADR or an accepted doc is superseded, never deleted | A broken link; a missing record |

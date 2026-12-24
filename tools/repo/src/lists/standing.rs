@@ -42,21 +42,36 @@ pub fn standings(
     Ok(by_path.collect())
 }
 
-fn replaced_by(known: &HashMap<String, Standing>, hit: &Hit, later: &[Hit]) -> Option<usize> {
-    let successor = known.get(&hit.path)?.successor.as_ref()?;
-    later.iter().rposition(|h| &h.path == successor)
+fn successors<'a>(known: &'a HashMap<String, Standing>, path: &'a str) -> Vec<&'a str> {
+    let mut seen = vec![path];
+    while let Some(next) = known
+        .get(seen[seen.len() - 1])
+        .and_then(|s| s.successor.as_deref())
+        .filter(|next| !seen.contains(next))
+    {
+        seen.push(next);
+    }
+    seen.split_off(1)
 }
 
-pub fn ranked(known: &HashMap<String, Standing>, mut hits: Vec<Hit>) -> Vec<Hit> {
-    let mut at = hits.len();
-    while at > 0 {
-        at -= 1;
-        if let Some(below) = replaced_by(known, &hits[at], &hits[at + 1..]) {
-            let hit = hits.remove(at);
-            hits.insert(at + below + 1, hit);
-        }
-    }
-    hits
+pub fn ranked(known: &HashMap<String, Standing>, hits: Vec<Hit>) -> Vec<Hit> {
+    let last: HashMap<&str, usize> = hits
+        .iter()
+        .enumerate()
+        .map(|(at, h)| (h.path.as_str(), at))
+        .collect();
+    let keys: Vec<(usize, usize)> = hits
+        .iter()
+        .enumerate()
+        .map(|(at, h)| {
+            let above = successors(known, &h.path);
+            let found: Vec<usize> = above.iter().filter_map(|p| last.get(p).copied()).collect();
+            (found.iter().copied().fold(at, usize::max), found.len())
+        })
+        .collect();
+    let mut keyed: Vec<((usize, usize), Hit)> = keys.into_iter().zip(hits).collect();
+    keyed.sort_by_key(|(key, _)| *key);
+    keyed.into_iter().map(|(_, hit)| hit).collect()
 }
 
 #[cfg(test)]
@@ -86,11 +101,25 @@ mod tests {
     }
 
     #[test]
+    fn a_cycle_loses_no_hit() {
+        let gone = |next: &str| Standing {
+            mark: String::new(),
+            successor: Some(next.into()),
+        };
+        let known = HashMap::from([("a".to_owned(), gone("b")), ("b".into(), gone("a"))]);
+        let hits = ["a", "b", "x"].iter().map(|p| hit(p)).collect();
+        assert_eq!(ranked(&known, hits).len(), 3);
+    }
+
+    #[test]
     fn a_superseded_hit_goes_below_the_one_that_replaced_it_and_others_keep_their_order() {
         assert_eq!(order(&["old", "x", "new", "y"]), ["x", "new", "old", "y"]);
         assert_eq!(order(&["old", "old", "new"]), ["new", "old", "old"]);
         assert_eq!(order(&["new", "old"]), ["new", "old"]);
         assert_eq!(order(&["old", "new", "last"]), ["last", "new", "old"]);
         assert_eq!(order(&["old", "x"]), ["old", "x"]);
+        assert_eq!(order(&["new", "old", "last"]), ["last", "new", "old"]);
+        assert_eq!(order(&["last", "old"]), ["last", "old"]);
+        assert_eq!(order(&["old", "x", "last"]), ["x", "last", "old"]);
     }
 }

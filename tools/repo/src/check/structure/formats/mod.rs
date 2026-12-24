@@ -3,6 +3,7 @@ mod chapters;
 mod front;
 mod headers;
 mod lessons;
+mod origins;
 mod requests;
 mod roles;
 mod tasks;

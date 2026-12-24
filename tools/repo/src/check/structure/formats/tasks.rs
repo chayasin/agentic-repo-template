@@ -1,4 +1,5 @@
 use super::front::read;
+use super::origins::{self, Recorded};
 use crate::check::structure::shared::{bare, problem};
 use crate::check::{Problem, Repo};
 use crate::workkinds::{self, of_task};
@@ -20,6 +21,7 @@ struct Task<'a> {
     parent: String,
     opened: String,
     started: String,
+    moved: bool,
 }
 
 fn tasks<'a>(repo: &'a Repo) -> Vec<Task<'a>> {
@@ -41,6 +43,7 @@ fn tasks<'a>(repo: &'a Repo) -> Vec<Task<'a>> {
                 parent: r.text("parent"),
                 opened: r.text("opened"),
                 started: r.text("started"),
+                moved: !r.text("alias").is_empty(),
             }
         })
         .collect()
@@ -56,6 +59,22 @@ fn parent_fault(all: &[Task], t: &Task) -> Option<String> {
             parent.id, parent.kind
         )
     })
+}
+
+fn from_faults(all: &[Task], t: &Task, text: &str, recorded: &Recorded) -> Vec<String> {
+    let named = origins::named(text);
+    named
+        .iter()
+        .filter_map(|id| match all.iter().find(|o| o.id == *id) {
+            Some(o) if o.kind == "retro" => None,
+            Some(o) => Some(format!(
+                "from names {id}, of kind {}; only a retro task leads to another",
+                o.kind
+            )),
+            None if TASK_ID.is_match(id) => Some(format!("from names {id}, which is no task")),
+            None => recorded.fault(id, t.moved),
+        })
+        .collect()
 }
 
 fn follow_ups(body: &str) -> Vec<String> {
@@ -83,9 +102,12 @@ fn ends_well(item: &str) -> bool {
         .is_some_and(|(_, end)| end == "dropped" || TASK_ID.is_match(end))
 }
 
-fn body_faults(repo: &Repo, t: &Task, kinds: &mut HashMap<String, Vec<String>>) -> Vec<String> {
-    let body = read(repo, t.path);
-    let mut found: Vec<String> = follow_ups(&body)
+fn body_faults(
+    repo: &Repo,
+    (t, body): (&Task, &str),
+    kinds: &mut HashMap<String, Vec<String>>,
+) -> Vec<String> {
+    let mut found: Vec<String> = follow_ups(body)
         .into_iter()
         .filter(|i| !ends_well(i))
         .map(|i| format!("the follow-up \"{i}\" ends in neither → <task ID> nor → dropped"))
@@ -114,12 +136,15 @@ fn body_faults(repo: &Repo, t: &Task, kinds: &mut HashMap<String, Vec<String>>) 
 
 pub fn check(repo: &Repo) -> Vec<Problem> {
     let all = tasks(repo);
+    let recorded = Recorded::read(repo);
     let mut kinds = HashMap::new();
     let mut problems = Vec::new();
     for t in &all {
+        let body = read(repo, t.path);
         let messages = parent_fault(&all, t)
             .into_iter()
-            .chain(body_faults(repo, t, &mut kinds));
+            .chain(from_faults(&all, t, &body, &recorded))
+            .chain(body_faults(repo, (t, &body), &mut kinds));
         problems.extend(messages.map(|m| problem(t.path, 0, CHECK, m)));
     }
     problems

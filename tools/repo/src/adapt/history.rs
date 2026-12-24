@@ -1,5 +1,5 @@
 use super::items::{Item, Source};
-use super::{land_lines, verdict};
+use super::{trailers, verdict};
 use std::collections::HashMap;
 use std::io::Write;
 use std::path::Path;
@@ -132,7 +132,7 @@ pub fn lands(root: &Path, main: &str) -> Vec<Source> {
         .filter_map(|entry| {
             let mut parts = entry.splitn(3, '\u{1f}');
             let (sha, at, body) = (parts.next()?, parts.next()?, parts.next()?);
-            let rows = land_lines::parse(body);
+            let rows = trailers::parse(body);
             (!rows.is_empty()).then(|| Source::new("land", sha, Some(at.to_owned()), rows))
         })
         .collect()

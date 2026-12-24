@@ -2,7 +2,7 @@
 
 *Revised 2026-12-19, feat-98 (D-98): **one filing rule for every record**, `records/<family>/YYYY/MM/<id>-<slug>.md` by the day it opened (owner, R-20261218-39 to -41); the ID-range folders of tadr-9 are no longer written, and the files in them moved in 59ef202 (feat-100, D-100).*
 
-*Status: accepted, 2026-11-30, with [tadr-9](../adr/template/tadr-9-tasks-and-questions-are-filed-by-their-id.md), approved in
+*Status: accepted, 2026-11-30, with tadr-9 (superseded), approved in
 R-20261130-16,
 asked by the owner in R-20261130-14;
 was accepted with tadr-7. First asked by the owner in

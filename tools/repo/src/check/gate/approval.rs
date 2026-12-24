@@ -1,4 +1,5 @@
 use super::super::{Repo, git};
+use super::plain::agent_or_system;
 use crate::lists::bare;
 use crate::messages::{self, Heading};
 
@@ -15,7 +16,7 @@ pub fn ids_in(message: &str) -> Vec<String> {
         .collect()
 }
 
-fn found_on_main(repo: &Repo, id: &str, date: &str) -> Option<Heading> {
+fn found_on_main(repo: &Repo, id: &str, date: &str) -> Option<(Heading, String)> {
     let main = &repo.settings.branches.main;
     let place = bare(&repo.settings.places.requests);
     let files = git::out(&["ls-tree", "-r", "--name-only", main, "--", place])?;
@@ -25,9 +26,11 @@ fn found_on_main(repo: &Repo, id: &str, date: &str) -> Option<Heading> {
         .filter(|f| f.rsplit('/').next().is_some_and(|n| n.starts_with(date)))
         .filter_map(|f| git::show(main, f))
         .find_map(|text| {
-            messages::headings(&text)
+            let found = messages::headings(&text)
                 .into_iter()
-                .find(|h| messages::split(&h.id) == want)
+                .find(|h| messages::split(&h.id) == want)?;
+            let words = messages::fenced(&text, &found).unwrap_or_default();
+            Some((found, words))
         })
 }
 
@@ -39,7 +42,7 @@ fn verify(repo: &Repo, id: &str, now: &str) -> Result<(), String> {
     };
     let date = format!("{}-{}-{}", &day[..4], &day[4..6], &day[6..]);
     let main = &repo.settings.branches.main;
-    let Some(heading) = found_on_main(repo, id, &date) else {
+    let Some((heading, words)) = found_on_main(repo, id, &date) else {
         return Err(format!(
             "Owner-Approved: {id} is not a recorded message on {main}"
         ));
@@ -47,6 +50,11 @@ fn verify(repo: &Repo, id: &str, now: &str) -> Result<(), String> {
     if !heading.hook {
         return Err(format!(
             "Owner-Approved: {id} was recorded by hand, not captured by the hook; the owner sends a new message"
+        ));
+    }
+    if agent_or_system(&words) {
+        return Err(format!(
+            "Owner-Approved: {id} is an agent's or system text, or has no words of the owner's; the owner sends the approval again as a plain message"
         ));
     }
     let at = format!("{date}T{}", heading.time);

@@ -36,9 +36,11 @@ The retro runs on opus, in the main checkout, reading only. It builds none of it
 
    | Tier | Filed as | Lands by |
    |---|---|---|
-   | 0, soft context | `just task <milestone> "<change>" --kind <kind> --body < proposal`, the proposal naming the retro | A builder writes it and another agent reviews it; when it fits the quick path, the coordinator makes it on `main` instead ([§7](changing-docs-and-tree.md)) |
+   | 0, soft context | `just task <milestone> "<change>" --kind <kind> --from <retro ID> --body < proposal` | A builder writes it and another agent reviews it; when it fits the quick path, the coordinator makes it on `main` instead ([§7](changing-docs-and-tree.md)) |
    | 1, structure | `just ask` or `just adr`, the proposal its body | The owner accepts; then a task |
    | 2, invariants | Never proposed as a change; named in the report for the owner | Only the owner |
+
+   A task opened from the answer to such a question or ADR names the retro too: `--from <retro ID>`.
 
 6. **Close.** `just done <retro ID> "<report>"`: the themes, the proposals with their IDs, the
    candidates, and the trend (tasks with two or more `changes`, rounds per land, owner reopens and

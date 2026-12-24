@@ -93,13 +93,6 @@ fn repeated(all: &[Adr]) -> impl Iterator<Item = Problem> {
     })
 }
 
-fn long(repo: &Repo, path: &str, text: &str) -> Option<Problem> {
-    let aim = repo.settings.adrs.aim;
-    let lines = text.trim_end().split('\n').count();
-    let message = format!("{lines} lines, over the aim of {aim} for an ADR");
-    (lines > aim).then(|| problem(path, 0, "S-4 warn", message))
-}
-
 fn successor(ids: &Ids, all: &[Adr], a: &Adr) -> Vec<Problem> {
     let next = all
         .iter()
@@ -142,10 +135,7 @@ pub fn headers(repo: &Repo) -> Vec<Problem> {
             continue;
         };
         match adr::number(rel) {
-            Some(n) => {
-                all.push(read(path, rel, n, text));
-                problems.extend(long(repo, path, text));
-            }
+            Some(n) => all.push(read(path, rel, n, text)),
             None => problems.extend(super::adrplace::misplaced(path, rel, text)),
         }
     }

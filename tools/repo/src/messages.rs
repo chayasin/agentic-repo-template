@@ -98,6 +98,16 @@ pub fn words(text: &str, id: &str) -> Option<String> {
     Some(body.join("\n").trim().to_string())
 }
 
+pub fn fenced(text: &str, heading: &Heading) -> Option<String> {
+    let mut lines = text
+        .lines()
+        .skip(heading.line + 1)
+        .skip_while(|l| l.trim().is_empty());
+    let open = ticks(lines.next()?);
+    let body = lines.take_while(|l| !(ticks(l) >= open && bare_fence(l)));
+    (open >= 3).then(|| body.collect::<Vec<_>>().join("\n"))
+}
+
 pub fn counter(text: &str) -> Option<u64> {
     let head = crate::check::header::split(text).0;
     COUNTER.captures(head)?[1].parse().ok()

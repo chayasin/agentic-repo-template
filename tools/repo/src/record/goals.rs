@@ -52,8 +52,13 @@ pub fn placeable(all: &[Task], id: &str, parent: &str) -> Result<(), String> {
     if id == parent {
         return Err(format!("{id} cannot be its own goal"));
     }
-    if !all.iter().any(|t| t.id == parent) {
+    let Some(goal) = all.iter().find(|t| t.id == parent) else {
         return Err(format!("no task {parent} to be the goal"));
+    };
+    if goal.kind == "retro" {
+        return Err(format!(
+            "{parent} is a retro task; a retro never becomes a goal"
+        ));
     }
     let chain = above(all, parent);
     if chain.iter().any(|c| c == id) {

@@ -9,6 +9,8 @@ A migration takes a project from one template release to the next: the steps an 
 Nx's prompt migrations do, and the gates it runs after. An `upgrade` task applies **one version at a
 time**, a commit per migration. Migrations live in the template's repo only, never in a fresh copy
 ([seed](../../../../../docs/design/adaptive/seed.md)); a project reads them from the template's tag.
+2026-12-24, docs-141: the public repo is the template's repo, so a copy GitHub makes of it does carry
+`docs/migrations/`; the project may delete the folder.
 
 | | |
 |---|---|
@@ -115,4 +117,5 @@ Versions sort by `major, minor, patch`, never as text. The walk from a project's
 
 ## Changes
 
+- 2026-12-24, docs-141: the first one written, 0.3.0; a GitHub copy carries the folder.
 - 0.1, 2026-12-18, D-76: first draft; three-part versions; steps in the body, gates in `after`.

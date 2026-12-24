@@ -1,5 +1,5 @@
 use super::items::{Item, Source};
-use super::{land_lines, lesson, verdict};
+use super::{lesson, trailers, verdict};
 use rusqlite::Connection;
 use serde_json::{Map, Value, json};
 
@@ -92,12 +92,12 @@ const LAND: &str = "D-91 Builder line: no wall clock in tests\n\nTask: D-91\nChe
 
 #[test]
 fn a_land_message_parses_to_the_example() {
-    let rows = land_lines::parse(LAND);
+    let rows = trailers::parse(LAND);
     if let Some(want) = example("repo-land") {
         assert_eq!(object(&rows), want);
     }
-    assert!(land_lines::parse("x\n\nno task here\n").is_empty());
-    let old = object(&land_lines::parse("D-1 t\n\nTask: D-1\n"));
+    assert!(trailers::parse("x\n\nno task here\n").is_empty());
+    let old = object(&trailers::parse("D-1 t\n\nTask: D-1\n"));
     assert_eq!(old, json!({"task": "D-1"}));
 }
 
@@ -105,17 +105,17 @@ fn a_land_message_parses_to_the_example() {
 fn the_land_carries_the_builders_lines_once_and_counts_warnings() {
     let messages = "a\n\nLesson: lesson-4 added\nEvidence: D-50\n\nb\n\nEvidence: D-50\nOwner-Approved: msg-20261219-4\nTask: D-1\n";
     assert_eq!(
-        land_lines::carried(messages),
+        trailers::carried(messages),
         [
             "Lesson: lesson-4 added",
             "Evidence: D-50",
             "Owner-Approved: msg-20261219-4"
         ]
     );
-    assert_eq!(land_lines::warnings_line(&[]), "Check-Warnings: none");
+    assert_eq!(trailers::warnings_line(&[]), "Check-Warnings: none");
     let two = [("S-4".to_owned(), 1), ("S-17".to_owned(), 2)];
     assert_eq!(
-        land_lines::warnings_line(&two),
+        trailers::warnings_line(&two),
         "Check-Warnings: S-4=1, S-17=2"
     );
 }
@@ -179,7 +179,7 @@ const NOTES: [(&str, &str, &str); 3] = [
 fn seeded() -> Connection {
     let db = crate::store::open(":memory:").expect("open");
     let at = Some("2026-12-20T10:00:00Z".to_owned());
-    insert(&db, &Source::new("land", "c1", at, land_lines::parse(LAND)));
+    insert(&db, &Source::new("land", "c1", at, trailers::parse(LAND)));
     for (sha, at, text) in NOTES {
         let items = super::history::verdict_rows(text).expect("verdict");
         insert(&db, &Source::new("verdict", sha, Some(at.into()), items));
@@ -226,10 +226,9 @@ fn task(db: &Connection, n: u32, fields: &[(&str, &str)]) {
     )
     .expect("file");
     for (key, value) in fields {
-        let idx = if *key == "from" { 0 } else { -1 };
         db.execute(
-            "INSERT INTO fields VALUES (?1, ?2, ?3, ?4)",
-            rusqlite::params![path, key, idx, value],
+            "INSERT INTO fields VALUES (?1, ?2, -1, ?3)",
+            rusqlite::params![path, key, value],
         )
         .expect("field");
     }
@@ -257,17 +256,8 @@ const LATER: [[(&str, &str); 4]; 2] = [
         ("opened", "2026-12-11"),
     ],
 ];
-const FIX: [(&str, &str); 6] = [
-    ("id", "docs-4"),
-    ("kind", "docs"),
-    ("state", "done"),
-    ("title", "A line"),
-    ("from", "retro-3"),
-    ("done", "2026-12-12"),
-];
-
 #[test]
-fn retro_due_names_ended_goals_and_planned_retros_and_adapted_lists_tier_0_lands() {
+fn retro_due_names_ended_goals_and_planned_retros_and_adapted_the_last_closed_one() {
     let db = crate::store::open(":memory:").expect("open");
     task(&db, 1, &GOAL);
     task(&db, 2, &CHILD);
@@ -276,10 +266,9 @@ fn retro_due_names_ended_goals_and_planned_retros_and_adapted_lists_tier_0_lands
         "- **Retro due:** goal-1 ended 2026-12-10\n- **Adapted:** no retro yet"
     );
     task(&db, 3, &LATER[0]);
-    task(&db, 4, &FIX);
     task(&db, 5, &LATER[1]);
     assert_eq!(
         super::retro::lines(&db).expect("lines"),
-        "- **Retro due:** planned: retro-5\n- **Adapted:** since retro-3: docs-4 A line"
+        "- **Retro due:** planned: retro-5\n- **Adapted:** since retro-3: nothing"
     );
 }

@@ -31,10 +31,11 @@ use crate::branch::lock::Lock;
 use crate::branch::{Ctx, records};
 
 pub use flags::check_all as check_flags;
+pub use inbox::machine_made;
 pub use rollback::rolled_back;
 pub use text::{date_of, now_utc, today};
 
-const USAGE: &str = "usage: adr \"<title>\" --topic <topic> | ask \"<title>\" < body | answer question-n <message ID, such as msg-20261130-4> \"<the answer>\" \"<where it went>\" | request < the owner's words | task <milestone> \"<title>\" [--kind <kind>] [--for req-<n>] [--parent <goal ID>] [--blocked-by <task ID>]... [--body < what it needs] [--claim | --done \"<result>\"] | parent <goal ID> <task ID>... | done <task ID> \"<the result in one line>\" | session <slug> \"<title>\" | want \"<what the product must do>\" <message ID> [--area <area>] | change req-<n> <message ID> \"<the change>\" | drop req-<n> <message ID> \"<why>\"";
+const USAGE: &str = "usage: adr \"<title>\" --topic <topic> | ask \"<title>\" < body | answer question-n <message ID, such as msg-20261130-4> \"<the answer>\" \"<where it went>\" | request < the owner's words | task <milestone> \"<title>\" [--kind <kind>] [--for req-<n>] [--from <message or retro ID>]... [--parent <goal ID>] [--blocked-by <task ID>]... [--body < what it needs] [--claim | --done \"<result>\"] | parent <goal ID> <task ID>... | done <task ID> \"<the result in one line>\" | session <slug> \"<title>\" | want \"<what the product must do>\" <message ID> [--area <area>] | change req-<n> <message ID> \"<the change>\" | drop req-<n> <message ID> \"<why>\"";
 
 pub struct Written {
     pub path: String,

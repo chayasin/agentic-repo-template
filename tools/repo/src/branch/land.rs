@@ -96,7 +96,7 @@ fn commit_squash(ctx: &Ctx, path: &Path, onto: &str, commit: &Commit) -> Result<
         records::lists_in(path)?;
         records::stage(&here)?;
     }
-    let message = crate::adapt::land_lines::with_warnings(path, commit.message)?;
+    let message = crate::adapt::trailers::with_warnings(path, commit.message)?;
     git::run(path, &["commit", "-q", "-m", &message])?;
     git::run(path, &["rev-parse", "--short", "HEAD"])
 }
@@ -133,7 +133,7 @@ fn squashed(ctx: &Ctx, id: &str, result: &str) -> Result<Squashed, String> {
     let lock = super::lock::Lock::acquire(&ctx.root)?;
     super::current::still_current(ctx, &name, &onto)?;
     super::review::require_approval(ctx, id, &name)?;
-    let message = crate::adapt::land_lines::message(
+    let message = crate::adapt::trailers::message(
         (&task.id, &task.title),
         &crate::adapt::messages_between(&ctx.root, &onto, &name),
     );

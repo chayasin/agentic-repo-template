@@ -65,6 +65,7 @@ fn open_undo(ctx: &Ctx, t: &Served, ids: (&str, &str), said: &Said) -> Result<St
         kind: &ctx.settings.tasks.default_kind,
         milestone: &header::get(&t.fields, "milestone"),
         title: &title,
+        from: &[],
         serves: std::slice::from_ref(&id),
         undoes: std::slice::from_ref(&tid),
         parent: None,

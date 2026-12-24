@@ -45,6 +45,7 @@ fn goal_for(ctx: &Ctx, milestone: &str, name: &str, date: &str) -> Result<String
         kind: "goal",
         milestone,
         title: name,
+        from: &[],
         serves: &[],
         undoes: &[],
         parent: None,

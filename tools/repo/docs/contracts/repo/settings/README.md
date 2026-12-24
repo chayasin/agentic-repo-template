@@ -1,6 +1,6 @@
 # Contract: the settings
 
-*Status: draft, version 0.9, 2026-12-22, task design-127: the `adrs` block, optional (0.8, feat-120: `lengths.alwaysLoaded` now limits the aim's
+*Status: draft, version 0.10, 2026-12-24, task fix-134: `adrs.aim` removed (0.9, design-127: the `adrs` block, optional; 0.8, feat-120: `lengths.alwaysLoaded` now limits the aim's
 warning, not the limit's failure (0.7, design-90: `adapt.living`, `places.history` read, a
 sibling `repo` one name after `../`; 0.6, design-85:
 `tasks.sectionsFrom`, optional; 0.5, feat-110:
@@ -71,6 +71,7 @@ The schema refuses (a case each in [repo-settings.cases.tsv](../../../../contrac
 | `alias-task-letter` | `D: design` in `ids.aliases`: a task's old ID is its `alias` field ([IDs](../ids.md)) |
 | `check-profile-no-off`, `check-profile-file-path` | `off: []`; `paths: [poc]` |
 | `adr-topic-not-kebab`, `adr-template-short-commit` | a key `Git Review` in `adrs.topics`; `templateCommit: ee53b97` |
+| `adr-aim-gone` | `aim: 60` under `adrs`, removed in 0.10 |
 
 The check refuses what one value cannot show (S-18 and its later rules): `flow.profile` not a key of
 `flow.profiles`; a flow model, or a role's `model`, not in `models.names` once that block exists;
@@ -110,3 +111,5 @@ contract is the rule: every block's `description` is required, and an exception'
   doc over the limit outside them; the owner, msg-20261222-2).
 - 0.9, 2026-12-22, design-127: `adrs`, optional: `templateCommit`, `aim`, `topics` ([ADR](../adr.md));
   `ids.reserved` gains `tadr`; `names.adr` takes the flat names.
+- 0.10, 2026-12-24, fix-134: `adrs.aim` removed; a file that still sets it is invalid: delete the line
+  (breaking, a draft's minor bump; the owner, msg-20261224-18).

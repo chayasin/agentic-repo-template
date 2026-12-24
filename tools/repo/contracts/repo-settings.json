@@ -381,7 +381,6 @@
       "properties": {
         "description": { "$ref": "#/$defs/prose" },
         "templateCommit": { "$ref": "repo-common.json#/$defs/commit" },
-        "aim": { "$ref": "#/$defs/count" },
         "topics": {
           "type": "object",
           "minProperties": 1,

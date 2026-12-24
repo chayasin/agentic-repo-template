@@ -9,7 +9,7 @@ static DATED: LazyLock<Regex> =
 static TOPIC: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?m)^topic: .*\n").expect("re"));
 static REWRITTEN: [(LazyLock<Regex>, &str); 3] = [
     (
-        LazyLock::new(|| Regex::new(r"\]\([^)\s]*\)").expect("re")),
+        LazyLock::new(|| Regex::new(r"\]\((?:/?[^)\s:/<][^)\s:]*)?\)").expect("re")),
         "]()",
     ),
     (
@@ -64,6 +64,25 @@ mod tests {
         assert_ne!(words(old), words(&new.replace("— X", "— Y")));
         assert_ne!(words(old), words(&new.replace("tadr-1", "tadr-2")));
         assert_ne!(words(old), words(&format!("{new}topic: reversed\n")));
+    }
+
+    #[test]
+    fn a_link_may_move_inside_the_repo_and_an_outside_one_may_not_change() {
+        let moved = words("[a](../11/adr-1-a.md) [b](#top) [c](/docs/x.md)\n");
+        assert_eq!(moved, words("[a](tadr-1-a.md) [b](#end) [c](x.md)\n"));
+        for (old, new) in [
+            ("https://a.example/1", "https://b.example/1"),
+            ("//a.example/1", "//b.example/1"),
+            ("mailto:a@example", "mailto:b@example"),
+            ("HTTP://a.example", "x.md"),
+            ("<https://a.example/1>", "<https://b.example/1>"),
+        ] {
+            assert_ne!(
+                words(&format!("see [a]({old})\n")),
+                words(&format!("see [a]({new})\n")),
+                "{old}"
+            );
+        }
     }
 
     #[test]

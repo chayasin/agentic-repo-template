@@ -3,29 +3,13 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-fn default_aim() -> usize {
-    60
-}
-
-#[derive(Deserialize)]
+#[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Adrs {
     #[serde(default)]
     pub template_commit: Option<String>,
-    #[serde(default = "default_aim")]
-    pub aim: usize,
     #[serde(default)]
     pub topics: BTreeMap<String, String>,
-}
-
-impl Default for Adrs {
-    fn default() -> Self {
-        Adrs {
-            template_commit: None,
-            aim: default_aim(),
-            topics: BTreeMap::new(),
-        }
-    }
 }
 
 impl Adrs {

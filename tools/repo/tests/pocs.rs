@@ -241,3 +241,61 @@ fn the_profile_turns_off_file_length_under_poc_only_and_never_a_hard_rule() {
         "{flow}"
     );
 }
+
+fn git(root: &Path, args: &[&str]) -> String {
+    let out = std::process::Command::new("git")
+        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+        .args([
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "core.hooksPath=/dev/null",
+        ])
+        .args(args)
+        .env_remove("GIT_DIR")
+        .env_remove("GIT_INDEX_FILE")
+        .env_remove("GIT_WORK_TREE")
+        .current_dir(root)
+        .output()
+        .expect("git");
+    assert!(out.status.success(), "git {args:?}");
+    String::from_utf8_lossy(&out.stdout).trim().to_owned()
+}
+
+fn committed(root: &Path, message: &str) -> String {
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "-q", "--allow-empty", "-m", message]);
+    git(root, &["rev-parse", "HEAD"])
+}
+
+fn closed_as(root: &Path, code: &str) -> String {
+    let state = format!("state: dropped\ncode: \"{code}\"");
+    let card = CARD.replace("state: running", &state);
+    write(root, &format!("{FOLDER}/README.md"), &card);
+    write(root, ".git/MESSAGE", "poc-5 close\n");
+    let (_, out) = repo(root, &["check", "--message", ".git/MESSAGE"]);
+    assert!(out.contains("structure: "), "{out}");
+    lines(&out, "S-24").join("\n")
+}
+
+#[test]
+fn s24_fails_a_code_that_is_not_a_full_commit_on_main_with_src() {
+    let dir = with_card(CARD);
+    let root = dir.path();
+    git(root, &["init", "-q", "-b", "main"]);
+    let good = committed(root, "with src");
+    git(root, &["checkout", "-q", "-b", "side"]);
+    let side = committed(root, "on a branch only");
+    git(root, &["checkout", "-q", "main"]);
+    std::fs::remove_dir_all(root.join(format!("{FOLDER}/src"))).expect("rm");
+    let bare = committed(root, "src removed");
+    assert_eq!(closed_as(root, &good), "");
+    let zero = "0123456789012345678901234567890123456789";
+    for code in [side.as_str(), &bare, zero, &good[..8], "main", "HEAD~1"] {
+        let found = closed_as(root, code);
+        assert!(
+            found.contains("code is not a full commit on main"),
+            "{code}\n{found}"
+        );
+    }
+}

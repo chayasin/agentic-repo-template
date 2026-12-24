@@ -27,7 +27,7 @@ lists, `docs/status.md` and `just progress` are built from the headers; no file 
 | `parent` | `taskWordId` | no | The goal it sits under (D-67): one parent, at most 3 goals above it |
 | `area` | `name` | no; absent: no area | An area's name or alias ([area](area.md)); `just context` adds its docs (B7); written by hand in the header, `just task` has no flag for it (2026-12-23, docs-128) |
 | `result` | `""`, one line, or a list of lines | no; default `""` | A path, paths, or words such as "an ADR" |
-| `from` | list of `msg-YYYYMMDD-n` | no; default `[]` | The owner's messages that led to it. `R-…` stays only in a header not yet moved; the move writes `msg-…` |
+| `from` | list of `msg-YYYYMMDD-n` and `retro-n` | no; default `[]` | The owner's messages, and the tasks of kind `retro`, that led to it; set by `just task --from`, repeatable. `R-…` stays only in a header not yet moved; the move writes `msg-…`. An ID given twice is written once |
 | `blocked_by` | list of `taskWordId`, `questionId`, `owner` | no; default `[]`; one or more when `blocked` | What it waits on |
 | `for` | list of `reqId` | no | The requirements it serves |
 | `undoes` | list of `taskWordId` | no | The tasks it reverses; set by `just drop` |
@@ -57,7 +57,8 @@ A state's rules key on the five base states; a project's own state takes the rul
 
 ## Invalid
 
-The schema refuses (a case each in [repo-task.cases.tsv](../../../contracts/repo-task.cases.tsv)):
+The schema refuses (a case each in [repo-task.cases.tsv](../../../contracts/repo-task.cases.tsv)). `repo check`
+runs it over its example and cases, never over a task file: there only the rules under the table are refused.
 
 | Case | Example |
 |---|---|
@@ -67,18 +68,20 @@ The schema refuses (a case each in [repo-task.cases.tsv](../../../contracts/repo
 | `blocked-without-blocker`, `blocked-by-request` | `blocked`, `blocked_by: []`; `blocked_by: [msg-…]` |
 | `done-without-date`, `open-with-done-date` | `done` with no `done:`; `open` with one |
 | `claimed-without-started` | `claimed`, no `started` |
-| `from-not-a-message`, `from-old-form` | `from: [design-61]`; `from: [R-20261218-40]` |
+| `from-not-a-message`, `from-old-form`, `from-another-kind` | `from: [design-61]`; `from: [R-20261218-40]`; `from: [feat-3]` |
 | `date-not-iso`, `next-zero` | `opened: 18/12/2026`; `next: 0` |
 | `title-two-lines`, `unknown-field` | a newline in `title`; `priority: high` |
 
 The check refuses, beside [IDs](ids.md): a `kind` with no kind file; a milestone not in the settings; a
-state not in `tasks.states`; a `parent`, `blocked_by`, `undoes` that is no task (or question); a parent
+state not in `tasks.states`; a value in `from` that is neither an owner's message on record (`msg-`, or the old
+`R-`) nor a `retro` task's ID (on a task with an `alias`, the old `<date>-continue-<n>` passes too); a `parent`, `blocked_by`, `undoes` that is no task (or question); a parent
 cycle, or more than 3 goals above (S-5, today); a task named as a `parent` whose kind is not `goal`; an
 `area` no area file names; `next` shared; the `#` heading not `<id> — <title>`; its kind's section
 missing; a `## Follow-ups` item that does not end in a task ID or `dropped`.
 
 **Decided in D-99: goals.** A parent's kind is `goal`. `just parent <ID> …` and `just task --parent <ID>`
-on a task of another kind set its `kind` to `goal` (an old task with no `kind` gains it); the ID stays.
+on a task of another kind set its `kind` to `goal` (an old task with no `kind` gains it); the ID stays. A
+`retro` task is refused as a parent, nothing written: its kind is what `from` names (2026-12-24, fix-140).
 [Headers](../../../../../docs/conventions/headers.md#tracking-as-a-tree) (D-67) is amended by D-100.
 
 ## Example
@@ -97,7 +100,7 @@ title: An export button on the report
 parent: goal-70
 area: billing
 result: ""
-from: [msg-20261218-40]
+from: [msg-20261218-40, retro-30]
 blocked_by: []
 for: [req-12]
 opened: 2026-12-18
@@ -122,4 +125,6 @@ The views follow in [task-views.md](task-views.md).
 - 0.1, 2026-12-18, D-75: first draft. Today's fields (D-67) as they are; `kind` required, with no
   default (the plan said `feature`): the ID carries it (R-20261218-39 to -41); `area`, `alias`,
   `## Brief`, `## Follow-ups` added; header IDs in the new form only.
+- 0.1, 2026-12-24, fix-137: `from` also takes a `retro` task's ID; `just task --from` sets it (question-10, msg-20261224-21).
+- 0.1, 2026-12-24, fix-140: S-5 holds each `from`; a `retro` task is no goal; no field changed.
 - 0.1, 2026-12-19, design-85: the kind's sections from `tasks.sectionsFrom` by `opened`; no field changed.

@@ -5,6 +5,32 @@
 listed here. A project's own releases are its own tags, with notes by `just release`
 ([workflow §10](../workflow/branches.md)).*
 
+## v0.3.0 — 2026-12-24
+
+From v0.2.0: the steps are in `docs/migrations/0.3.0.md` of the public repo, at the tag `v0.3.0`.
+
+**Changed**
+
+- An `Owner-Approved:` line is refused when the message it names is an agent's or system text, or holds
+  no words of the owner's. The owner sends the approval again as a plain message.
+- `just adr` refuses in a shallow clone, where it cannot tell the template from a project: run
+  `git fetch --unshallow` first.
+- An ADR may link one it replaced without a warning. An ADR number with a leading zero is refused.
+- A closed POC card's `code` is a full commit hash on `main`; a copy with a fresh history leaves out `poc/`.
+- A task's `from` must name a message on record or a retro; a retro cannot become a goal.
+
+**Added**
+
+- `just task --from <ID>`: the retro or message a task came from. `docs/status.md` shows what the last
+  retro led to.
+- Two brief lines for builders: after a rule changes, fix every doc that states it; keep scratch files in
+  a folder of your own.
+
+**Removed**
+
+- The setting `adrs.aim`. A project whose `docs/conventions/settings.yaml` still holds it fails
+  `just check` until that line is deleted.
+
 ## v0.2.0 — 2026-12-24
 
 The first tagged version. For fresh copies: no upgrade path from an earlier copy.

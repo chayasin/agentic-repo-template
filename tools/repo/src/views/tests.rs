@@ -239,7 +239,10 @@ fn a_task_file_gives_its_row_links_sections_and_steps() {
         &db,
         "SELECT field, idx, target FROM task_links ORDER BY field",
     );
-    assert_eq!(links, ["for|0|req-12", "from|0|msg-20261218-40"]);
+    assert_eq!(
+        links,
+        ["for|0|req-12", "from|0|msg-20261218-40", "from|1|retro-30"]
+    );
     assert_eq!(
         rows(&db, "SELECT heading FROM task_sections ORDER BY line"),
         ["Brief", "Steps"]

@@ -4,6 +4,7 @@
 [Phase 2 plan](../../../../../docs/design/adaptive/contracts.md); its use: the gate,
 [self-change](../../../../../docs/design/adaptive/self-change.md). Shared rules: [README](README.md). Schema:
 [repo-request.json](../../../contracts/repo-request.json).*
+*2026-12-24, fix-136: an approval also needs owner words: none, or only editor blocks, an unclosed one included, is refused.*
 
 A request file, `records/requests/YYYY/MM/<date>-<order>-<slug>.md`, holds the owner's messages, one
 `## msg-…` section each. Its header (`date`, `order`, `messages`) does not change. This contract is one
@@ -74,7 +75,21 @@ The schema refuses (a case each in [repo-request.cases.tsv](../../../contracts/r
 The check refuses: an ID whose day is not its file's day, or used twice; counters of a day out of order
 or with a gap; a heading or words changed after the commit that added them (S-9, so `hand` never becomes
 `hook`). B4 refuses an `Owner-Approved:` line that names a message not on `main`, one recorded `hand`,
-or one later than the commit; S-10's line for `human_review/` is judged the same way.
+or one later than the commit, or one whose words are not the owner's (below); S-10's line for
+`human_review/` is judged the same way.
+
+**Words that cannot approve** (2026-12-24, fix-133). A message filed `hook` may still hold an agent's
+or system text, so the gate reads the words in the fence too. Characters that do not show are dropped
+and any line break counts, then it refuses:
+
+| Where | Refused |
+|---|---|
+| The whole | A section with no fence, or words that are empty |
+| Opening, after blank space, backslashes and closed `<ide_…>` blocks | Nothing left (only editor blocks), `<` (an unclosed `<ide_…` too, whatever follows it), `[`, or a harness opening of `src/record/inbox.rs` |
+| Any line, after blank space | `<` or `</` and `agent-message`, `cross-session-message`, `teammate-message`, `task-notification`, `system-reminder` or `system-note`, any case, backslashes or not |
+
+Words after closed editor blocks pass. A tag named inside a line, or after `` ` ``, `>` or `-`, passes: the owner may write about agents. The
+owner sends a refused approval again as a plain message; filing and records do not change.
 
 **What `hook` proves.** The path, not the person: an agent with a shell can write the inbox itself.
 `hook` stops the honest slip, an agent's own `just request` counted as approval; it is not a signature.
@@ -127,3 +142,5 @@ repo's index: 109 sections, 109 IDs, every one `hand` until B4 lands.
 
 - 0.1, 2026-12-18, design-69: first draft; IDs in the word form `msg-…`, `R-…` an alias.
 - 2026-12-19, design-86: built; the inbox line's `by`, the heading's third part, and the gate (S-26).
+- 2026-12-24, fix-133: the gate refuses an approval whose words are an agent's or system text.
+- 2026-12-24, fix-136: and one with no owner words: empty, no fence, editor blocks only or unclosed.

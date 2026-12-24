@@ -37,7 +37,7 @@ by an agent following the growth rules, reviewed like any change.
 | A folder's `AGENTS.md` | The retro finds a lesson whose evidence is all in one area's paths | Tier 1, as any AGENTS.md line ([self-change](self-change.md)) |
 | `docs/history/` and a chapter | The first milestone group or milestone closes | The retro |
 | The stale list | The first living doc names code | `just stale`, printed, never a file (2026-12-19, design-90) |
-| A migration | The template releases a new version | The template's maintainers; `docs/migrations/` is in the template's repo, never in a fresh copy |
+| A migration | The template releases a new version | The template's maintainers; `docs/migrations/` is in the template's repo; a copy GitHub makes carries it, and may delete it (docs-141) |
 
 ## What the environment sets
 

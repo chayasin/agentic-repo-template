@@ -29,7 +29,8 @@ Writing the tiers in a doc is advice; the check makes them hold.
   S-10 already asks for `human_review/`. Without the enforcers on the list, a Tier 0 edit could remove
   the gate.
 - **The line is verified, not trusted**: the check confirms the named `R-…` is a recorded message on
-  `main` **captured by the hook** (a message recorded by hand with `just request` does not count), dated before the commit. Today
+  `main` **captured by the hook** (a message recorded by hand with `just request` does not count), dated before the commit, its words not an
+  agent's or system text ([request](../../../tools/repo/docs/contracts/repo/request.md#the-section), fix-133). Today
   ([owner.rs](../../../tools/repo/src/check/owner.rs)) only the line's presence is checked; this closes that.
 - **The relaxing task is never the blocked task** ([checks.md](checks.md#relaxing-a-check-later)): a
   branch whose commits change a check's settings may not also change what that check judged.

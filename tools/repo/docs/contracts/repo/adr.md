@@ -1,10 +1,11 @@
 # Contract: an ADR file's header
 
-*Status: draft, version 0.3, 2026-12-22, task design-127. Contract 7 of the
+*Status: draft, version 0.4, 2026-12-24, task fix-134. Contract 7 of the
 [Phase 2 plan](../../../../../docs/design/adaptive/contracts.md); today's fields: [headers](../../../../../docs/conventions/headers.md);
 the ID and the place: [IDs](ids.md). Shared rules: [README](README.md). Schema:
 [repo-adr.json](../../../contracts/repo-adr.json).*
 *2026-12-22, design-127: version 0.3, `topic` required, the template's own `tadr` apart and flat, a project's `adr` by date as before, the generated index by topic (the owner, msg-20261222-23).*
+*2026-12-24, fix-134: version 0.4, no aim of its own for an ADR, and an ADR may link one it replaced (the owner, msg-20261224-18).*
 
 An ADR is one decision, one file ([tadr-1](../../../../../docs/adr/template/tadr-1-record-decisions.md)). Agents write it
 `proposed`; the owner accepts or rejects it.
@@ -20,6 +21,7 @@ An ADR is one decision, one file ([tadr-1](../../../../../docs/adr/template/tadr
 The settings' `adrs.templateCommit` names the template's first commit. A repo whose history holds it
 is the template: `just adr` makes a `tadr`. Every copy starts a new history, so it makes `adr-1` first,
 with nothing to set. Absent: always `adr`.
+A shallow clone that hides that commit cannot tell which: `just adr` refuses (`git fetch --unshallow`).
 
 ## Names of a template ADR
 
@@ -51,7 +53,7 @@ part: the older ADR stays in force for the rest, and its index line says "amende
 
 `# <id> — <title>`, the `- **Status:**` and `- **Source:**` lines, then `## Decision`, `## Why` (the
 context), `## Consequences`, as `just adr` writes them; `## Considered` when options were weighed.
-Aim for `adrs.aim` lines (60); longer warns. ADRs made before 0.3 keep their order of sections. A
+No aim of its own: the length limit of every doc holds (S-4). ADRs made before 0.3 keep their order of sections. A
 meaning changed after acceptance is a dated line in its status line, never a silent rewrite.
 
 ## The index
@@ -87,7 +89,7 @@ The check refuses: a file that is neither `adr-<n>-<slug>.md` in the folder of i
 `tadr-<n>-<slug>.md` in `docs/adr/template/`, nor a generated page (S-3); an ID not its file's, a number used twice, a
 `topic` not in the settings, a status line that disagrees with `status`, an `amends` or
 `superseded_by` naming no ADR, a successor not `accepted` or not amending it (S-5); a link to a
-superseded ADR outside `past*.md` (S-11, warns); an ADR deleted, unless, in the template only,
+superseded ADR from outside `docs/adr/` (S-11, warns); an ADR deleted, unless, in the template only,
 a `Tree-Move:` commit moves `YYYY/MM/adr-<n>` to `template/tadr-<n>` with the same words (S-9); a status changed to
 `accepted` in a land with no `Owner-Approved:` line (B4).
 
@@ -125,3 +127,5 @@ In [adr-views.md](adr-views.md).
 - 0.2, 2026-12-19, feat-113: files by date confirmed (msg-20261219-23); the S-3 date check; the move.
 - 0.3, 2026-12-22, design-127: `tadr`, `topic` (required: breaking; upgrading an old project is out of
   scope), decision first, the index by topic.
+- 0.4, 2026-12-24, fix-134: no aim of its own for an ADR; an ADR may link one it replaced.
+- 2026-12-24, fix-132: `just adr` refuses in a shallow clone that hides `adrs.templateCommit`.

@@ -1,5 +1,5 @@
 use super::problem;
-use crate::check::{Problem, Repo};
+use crate::check::{Problem, Repo, git};
 use crate::pocs::Card;
 
 const FILES: [&str; 2] = ["README.md", "run"];
@@ -86,6 +86,13 @@ fn attempts(repo: &Repo, card: &Card, files: &[&str]) -> Vec<Problem> {
     problems
 }
 
+fn landed(repo: &Repo, folder: &str, code: &str) -> bool {
+    let full = code.len() == 40 && code.bytes().all(|b| b.is_ascii_hexdigit());
+    let main = &repo.settings.branches.main;
+    full && git::out(&["merge-base", "--is-ancestor", code, main]).is_some()
+        && git::out(&["cat-file", "-e", &format!("{code}:{folder}/src")]).is_some()
+}
+
 fn code(repo: &Repo, card: &Card) -> Option<Problem> {
     let has_src = repo
         .folders
@@ -96,6 +103,8 @@ fn code(repo: &Repo, card: &Card) -> Option<Problem> {
         "src/ is still here and code is set; the close removes src/"
     } else if !has_src && code.is_empty() && !state.is_empty() && state != "running" {
         "src/ is gone and code names no commit"
+    } else if !code.is_empty() && !landed(repo, &card.folder, &code) {
+        "code is not a full commit on main that holds src/"
     } else {
         return None;
     };

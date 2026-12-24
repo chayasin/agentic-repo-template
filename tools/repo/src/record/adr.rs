@@ -1,6 +1,6 @@
 use super::header::{self, Fields};
 use super::text;
-use crate::branch::Ctx;
+use crate::branch::{Ctx, git};
 use crate::filing::{self, adr};
 use crate::lists::bare;
 
@@ -35,9 +35,17 @@ fn path(ctx: &Ctx, word: &str, date: &str, title: &str) -> Result<(u64, String),
     Ok((number, path))
 }
 
+fn hidden(ctx: &Ctx) -> bool {
+    ctx.settings.adrs.template_commit.is_some()
+        && git::text(&ctx.root, &["rev-parse", "--is-shallow-repository"]) == "true"
+}
+
 pub fn add(ctx: &Ctx, title: &str, topic: Option<&str>, date: &str) -> Result<String, String> {
     let topic = chosen(ctx, topic)?;
     let template = ctx.settings.adrs.is_template(&ctx.root);
+    if !template && hidden(ctx) {
+        return Err("a shallow clone hides adrs.templateCommit, so adr or tadr is unknown: git fetch --unshallow".to_owned());
+    }
     let word = if template { "tadr" } else { "adr" };
     let (number, path) = path(ctx, word, date, title)?;
     let id = adr::id(word, number);

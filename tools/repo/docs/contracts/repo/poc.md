@@ -20,7 +20,7 @@ goes, and the card keeps the commit that had it, the numbers and the ideas that 
 | Entry | What | Rule |
 |---|---|---|
 | `README.md` | The card | Required |
-| `run` | One command that reproduces `results/` | Required from the first attempt on; the judge runs it, `just check` never does |
+| `run` | One command that reproduces `results/` | Required from the first attempt on; the judge runs it, `just check` never does. After the close it runs only at the `code` commit: `src/` is gone |
 | `src/` | The code | Removed by the close; nothing outside `poc/` imports it (S-25; 2026-12-19, design-81: was S-12) |
 | `inputs/` | Fixed inputs | Never edited after the first attempt; no secret, no real user data |
 | `results/` | The numbers, as data | Written by `run` |
@@ -38,7 +38,7 @@ the settings' profile (contract 13), never by the kind ([kind](kind.md)); every 
 | `appetite` | integer, 1 to 10 | yes | Sessions it may take: the time is fixed, the scope is not. More is a new POC, not a POC |
 | `expires` | `date` | yes | The verdict is due by then; `running` after it warns |
 | `measure` | one line, at most 300 characters | yes | The pass line, set before any code: what `run` must show |
-| `code` | `commit`, full | no; absent while `running` | The last commit with `src/`, written by the close; `just find` reaches the code through it |
+| `code` | `commit`, full | no; absent while `running` | The last commit on `main` with `src/`, written by the close; `just find` reaches the code through it |
 | `promotes` | list of `taskWordId`, one or more | when `adopted` or `adapted`; absent while `running` and when `dropped` | The tasks that carry it on: the feature tasks, an ADR's task; for `inconclusive`, the reshaped POC |
 
 `promotes` is the one home of the link; a promoted task need not name the POC back. The question and
@@ -75,9 +75,12 @@ The schema refuses (a case each in [repo-poc.cases.tsv](../../../contracts/repo-
 
 The check refuses: the folder not `<task>-<slug>`; a `task` that is no task, or not of kind `poc`; a
 section missing or out of order; an entry not in the table above; `src/` present with `code` set, or
-absent with no `code` once not `running`; `run` missing once an attempt exists; `inputs/` or the
+absent with no `code` once not `running`; a `code` that is not a full commit on `main` holding `src/`; `run` missing once an attempt exists; `inputs/` or the
 measure changed after the first attempt with no dated line; a `promotes` task that does not exist. It
 warns: `running` past `expires`.
+
+A history without the `code` commit fails the check. In a fresh copy the cards are the source project's:
+remove `poc/`. In a shallow clone: `git fetch --unshallow`.
 
 ## Example
 
@@ -141,3 +144,4 @@ the seven names, `VALUES ('Question'), …`, less `poc_sections`. `poc/README.md
 
 - 0.1, 2026-12-18, D-75: first draft, from the research's header; `appetite` in sessions, 1 to 10;
   `promotes` the one home of the link (tracks.md had the tasks name the POC in `from:`).
+- 2026-12-24, fix-132: the check refuses a `code` not on `main` or without `src/`; `run` after the close runs at `code`.

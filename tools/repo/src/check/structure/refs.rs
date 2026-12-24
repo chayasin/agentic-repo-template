@@ -149,14 +149,13 @@ pub fn superseded_links(repo: &Repo) -> Vec<Problem> {
     let decisions = format!("{}/", bare(&p.adrs));
     let mut found = Vec::new();
     for (path, text) in repo.texts().iter() {
-        let rel = path.strip_prefix(&decisions);
-        let listed = rel.is_some_and(|r| {
-            crate::filing::adr::is_split_page(r) || r == "README.md" || r.ends_with("/README.md")
-        });
-        if listed || old.contains(path) || starts_with_any(path, &skipped) {
+        if old.contains(path) || starts_with_any(path, &skipped) {
             continue;
         }
-        for u in uses(path, text).iter().filter(|u| old.contains(&u.target)) {
+        let decides = path.starts_with(&decisions);
+        let stale =
+            |target: &String| old.contains(target) && !(decides && target.starts_with(&decisions));
+        for u in uses(path, text).iter().filter(|u| stale(&u.target)) {
             let message = format!("links {}, which is superseded", u.target);
             found.push(problem(path, u.line as i64, "S-11", message));
         }

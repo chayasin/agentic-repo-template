@@ -4,6 +4,7 @@
 [Phase 2 plan](../../../../../docs/design/adaptive/contracts.md); their purpose: [the loop](../../../../../docs/design/adaptive/loop.md),
 [self-change](../../../../../docs/design/adaptive/self-change.md#undo). Shared rules: [README](README.md). Schema:
 [repo-land.json](../../../contracts/repo-land.json).*
+*2026-12-24, fix-136: the approval rule states the words test.*
 
 A land is one squash commit on `main` ([workflow §10](../../../../../docs/workflow/branches.md)). Its message holds
 lines, `<Label>: <value>`, that say what the land did beyond its diff: the check's warnings, a lesson
@@ -69,10 +70,13 @@ The check refuses, beyond the schema:
 
 - **`Owner-Approved:` verified** (B4): a change to an owner-gated path needs one; each names a request
   on `main`, recorded by the hook, not by hand, dated on or before the commit: one row of
-  [request](request.md)'s `requests` view, by `id` or `alias`. The root commit of a fresh copy is exempt: no record exists yet.
+  [request](request.md)'s `requests` view, by `id` or `alias`. Its words are the owner's: a message
+  with no words, or with an agent's or system text, is refused
+  ([request](request.md#the-section)). The root commit of a fresh copy is exempt: no record exists yet.
 - `Task:` names the subject's task; `warnings` is the sum of `checkWarnings`, and a rule is listed once.
 - Each `Lesson:` matches a tag the diff adds, edits or removes, and each such tag has its line.
-- `Retro:` names a task of the `retro` kind; each `Evidence:` ref exists, a commit reachable from `main`.
+- `Retro:` names a task of the `retro` kind, or a `design` task opened before that kind existed (design-93,
+  the first retro). Each `Evidence:` ref exists, a commit reachable from `main`.
 - A doc's numbered heading changes number only with its `Renumber:` line, and only that doc.
 
 ## Example
@@ -140,3 +144,5 @@ from before 0.1 has `Task:` only: `warnings` is `NULL` there, not 0.
   alias ([request](request.md)).
 - 0.2, 2026-12-19, design-88: `just land` writes `Check-Warnings:` and carries the builder's lines.
 - 2026-12-19, design-86: `Owner-Approved:` verified (S-26, S-10).
+- 2026-12-24, fix-132: `Retro:` may name a `design` task opened before the `retro` kind existed.
+- 2026-12-24, fix-136: the `Owner-Approved:` rule states the words test (built by fix-133).

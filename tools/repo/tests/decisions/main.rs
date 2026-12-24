@@ -1,4 +1,6 @@
+#[path = "../common/mod.rs"]
 mod common;
+mod links;
 
 use common::{tree, write};
 use std::fs;
@@ -126,6 +128,26 @@ fn the_template_makes_the_next_tadr_in_its_own_folder() {
 }
 
 #[test]
+fn a_shallow_clone_that_cannot_see_the_template_commit_makes_no_adr() {
+    let dir = template();
+    let root = dir.path();
+    git(root, &["add", "-A"]);
+    git(root, &["commit", "-q", "-m", "y"]);
+    let cloned = tempfile::tempdir().expect("tempdir");
+    let from = format!("file://{}", root.display());
+    git(cloned.path(), &["clone", "-q", "--depth", "1", &from, "c"]);
+    let copy = cloned.path().join("c");
+    let out = run(&copy, &["adr", "Next", "--topic", "records"]);
+    assert!(!out.status.success(), "{}", said(&out));
+    assert!(
+        said(&out).contains("git fetch --unshallow"),
+        "{}",
+        said(&out)
+    );
+    assert_eq!(git(&copy, &["status", "--porcelain"]), "");
+}
+
+#[test]
 fn an_adr_without_a_known_topic_is_refused_with_the_list_and_nothing_is_written() {
     let dir = project();
     let root = dir.path();
@@ -145,12 +167,14 @@ fn an_adr_without_a_known_topic_is_refused_with_the_list_and_nothing_is_written(
     assert!(git(root, &["status", "--porcelain"]).is_empty());
 }
 
-const MISPLACED: [(&str, &str); 5] = [
+const MISPLACED: [(&str, &str); 7] = [
     ("docs/adr/adr-1-t.md", "adr-1"),
     ("docs/adr/tadr-1-t.md", "tadr-1"),
     ("docs/adr/template/adr-2-t.md", "adr-2"),
     ("docs/adr/2026/12/tadr-2-t.md", "tadr-2"),
     ("docs/adr/past.md", "adr-3"),
+    ("docs/adr/template/tadr-032-t.md", "tadr-32"),
+    ("docs/adr/2026/12/adr-033-t.md", "adr-33"),
 ];
 
 #[test]
@@ -214,34 +238,6 @@ fn a_projects_adr_amends_a_templates_and_the_template_index_names_it_once_accept
     assert!(!out.contains("S-5  "), "{out}");
     let found = said(&run(root, &["find", "walrus"]));
     assert!(found.contains("[accepted, amended by adr-1]"), "{found}");
-}
-
-#[test]
-fn a_link_to_a_superseded_adr_warns_and_the_index_keeps_it_on_the_past_page() {
-    let dir = project();
-    let root = dir.path();
-    own(root, 1, "superseded", "superseded_by: \"tadr-2\"\n");
-    own(root, 2, "accepted", "amends: [\"tadr-1\"]\n");
-    own(root, 3, "rejected", "");
-    write(
-        root,
-        "docs/guide.md",
-        "# Guide\n*Status: draft.*\n\n[old](adr/template/tadr-1-t.md)\n",
-    );
-    run(root, &["lists"]);
-    let list = read(root, "docs/adr/template/README.md");
-    assert!(
-        !list.contains("tadr-1-t.md") && !list.contains("tadr-3-t.md"),
-        "{list}"
-    );
-    let past = read(root, "docs/adr/template/past.md");
-    assert!(
-        past.contains("(superseded by tadr-2)") && past.contains("(rejected)"),
-        "{past}"
-    );
-    let out = checked(root);
-    assert!(out.contains("docs/guide.md:4  S-11"), "{out}");
-    assert!(!out.contains("past.md:"), "{out}");
 }
 
 #[test]

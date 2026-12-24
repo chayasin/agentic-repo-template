@@ -19,7 +19,7 @@ ownerPaths:
   paths: [human_review/]
 
 ownerGated:
-  description: What only the owner changes, the gate's own enforcers among them; a commit that changes a path, or sets a field to a value in a file under a path, needs an Owner-Approved line naming a hook-recorded message on main dated before it (S-26). The list on main judges a branch.
+  description: What only the owner changes, the gate's own enforcers among them; a commit that changes a path, or sets a field to a value in a file under a path, needs an Owner-Approved line naming a hook-recorded message on main dated before it, its words the owner's, not empty and not an agent's or system text (S-26). The list on main judges a branch.
   paths:
     - docs/principles.md
     - docs/conventions/settings.yaml
@@ -109,11 +109,9 @@ filing:
 adrs:
   description: >
     Decision records (tools/repo/docs/contracts/repo/adr.md). topics: the groups of the index, name and
-    label; a project edits the list, and every ADR's header names one. aim: lines in an ADR; longer
-    warns. templateCommit: the template's first commit. A repo whose history holds it is the template,
+    label; a project edits the list, and every ADR's header names one. templateCommit: the template's first commit. A repo whose history holds it is the template,
     where just adr makes a tadr in docs/adr/template/; a copy starts a new history, so it makes adr-1.
   templateCommit: ee53b971c14a11fe5832db7034a347237b2dec46
-  aim: 60
   topics:
     records: "Records, IDs, lists and decisions"
     git-review: "Branches, review and landing"

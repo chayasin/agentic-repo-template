@@ -15,4 +15,5 @@
 | [contracts](../tools/repo/docs/contracts/README.md) | What one part promises another: the tool's in `tools/repo/docs/contracts/`, a project's in `docs/contracts/` once it has one; schemas, examples, cases in `contracts/` |
 | [adr/](adr/README.md) | Decisions |
 | [../records/](../records/README.md) | Messages, questions, tasks, board, sessions |
+| [migrations/](migrations/README.md) | From one template version to the next, a file per version |
 | [reference/](reference/README.md) | Stable sourced facts: glossary, SQLite, Turso (not used) |

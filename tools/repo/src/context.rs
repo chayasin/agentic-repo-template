@@ -44,6 +44,15 @@ fn message(db: &Connection, ids: &Ids, root: &Path, from: &str) -> Option<String
         .find_map(|p| crate::messages::words(&std::fs::read_to_string(root.join(p)).ok()?, &id))
 }
 
+fn led_by(db: &Connection, ids: &Ids, root: &Path, from: &str) -> Option<String> {
+    message(db, ids, root, from).or_else(|| {
+        let path = ids.stored(db, from).ok()??.path;
+        let sql = "SELECT title FROM tasks WHERE path = ?1";
+        let title: String = db.query_row(sql, [&path], |r| r.get(0)).ok()?;
+        Some(format!("{title}\n{path}"))
+    })
+}
+
 fn generated(path: &str) -> bool {
     let name = path.rsplit('/').next().unwrap_or(path);
     name == "README.md"
@@ -91,7 +100,7 @@ pub fn run(
     println!("## task {path}\n{}", text.trim_end());
     for from in list(db, &path, "from") {
         println!("\n## {from}");
-        match message(db, ids, root, &from) {
+        match led_by(db, ids, root, &from) {
             Some(words) => println!("{}", words.trim_end()),
             None => println!("(not found)"),
         }

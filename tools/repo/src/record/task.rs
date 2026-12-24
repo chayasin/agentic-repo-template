@@ -16,6 +16,7 @@ pub struct Spec<'a> {
     pub milestone: &'a str,
     pub title: &'a str,
     pub serves: &'a [String],
+    pub from: &'a [String],
     pub undoes: &'a [String],
     pub parent: Option<&'a str>,
     pub opened: &'a str,
@@ -31,7 +32,7 @@ fn fields_of(id: &str, found: &Milestone, spec: &Spec) -> Fields {
         ("state".into(), header::text("open")),
         ("title".into(), header::text(spec.title)),
         ("result".into(), header::text("")),
-        ("from".into(), header::list()),
+        ("from".into(), header::texts(spec.from)),
         ("blocked_by".into(), header::texts(spec.blocked_by)),
     ];
     if let Some(parent) = spec.parent {
@@ -79,6 +80,7 @@ pub fn add(ctx: &Ctx, args: &[&str], given: &Given) -> Result<Written, String> {
     for rq in &serves {
         requirement::find(ctx, rq)?;
     }
+    let from = opened::led_by(ctx, flags)?;
     let kind = flags::one(flags, "kind").unwrap_or_else(|| ctx.settings.tasks.default_kind.clone());
     let parent = flags::one(flags, "parent");
     if let Some(goal) = &parent {
@@ -94,6 +96,7 @@ pub fn add(ctx: &Ctx, args: &[&str], given: &Given) -> Result<Written, String> {
         milestone,
         title,
         serves: &serves,
+        from: &from,
         undoes: &[],
         parent: parent.as_deref(),
         opened: given.date,

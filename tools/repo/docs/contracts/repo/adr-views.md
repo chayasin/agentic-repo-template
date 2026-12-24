@@ -19,7 +19,9 @@ WITH a AS (
 )
 SELECT CAST(id AS TEXT) AS id,
   CAST(substr(id, instr(id, '-') + 1) AS INTEGER) AS n,
-  CAST('ADR-' || printf('%04d', CAST(substr(id, instr(id, '-') + 1) AS INTEGER)) AS TEXT) AS alias,
+  CAST(CASE WHEN id NOT LIKE 'tadr-%'
+      OR NOT EXISTS (SELECT 1 FROM a o WHERE o.id = 'adr-' || substr(a.id, 6))
+    THEN 'ADR-' || printf('%04d', CAST(substr(id, instr(id, '-') + 1) AS INTEGER)) END AS TEXT) AS alias,
   CAST(status AS TEXT) AS status, CAST(date AS TEXT) AS date, CAST(summary AS TEXT) AS summary,
   CAST(COALESCE(status_note, '') AS TEXT) AS status_note,
   CAST(NULLIF(superseded_by, '') AS TEXT) AS superseded_by,
@@ -42,7 +44,8 @@ WHERE d.superseded_by IS NOT NULL
     OR NOT EXISTS (SELECT 1 FROM adr_amends m WHERE m.adr = s.id AND m.amends = d.id));
 ```
 
-`alias` is the old form, for `just find ADR-0011`. In force for an area, as `just lists` and `just
+`alias` is the old form, for `just find ADR-0011`: one ADR has it, `adr-n`, or `tadr-n` where no `adr-n` has that
+number (else `NULL`). In force for an area, as `just lists` and `just
 context` ask it: `SELECT * FROM adrs WHERE status = 'accepted' AND (area = ?1 OR area IS NULL)`.
 `adr_disagreements` is empty in a tree the check passes. Tried on this repo's index: 14 ADRs, 10
 accepted; none superseded yet, so no row.

@@ -8,10 +8,10 @@ at its default, so today's file stays valid. Each lands with the build step that
 
 | Block | Fields: type | Absent | Read by, built in |
 |---|---|---|---|
-| `adrs` | `topics`: map, `name` → one line, one or more; `templateCommit`: full commit, optional; `aim`: count, default 60 | no topic is allowed, so `just adr` refuses | design-127: `just adr`, S-5, the ADR index ([ADR](../adr.md)) |
+| `adrs` | `topics`: map, `name` → one line, one or more; `templateCommit`: full commit, optional | no topic is allowed, so `just adr` refuses | design-127: `just adr`, S-5, the ADR index ([ADR](../adr.md)) |
 | `adapt` | `themeRepeat`: integer, 2 or more, default 2; `chapterDays`: count; `staleAfterLands`: count; `living`: `path` list; `children`: list of `{ name, repo }` | no retro by theme repeat beyond the default; chapters at a milestone's close only; no churn rule (dead names still count); only area pages and folder `AGENTS.md` files living; no child repos | the retro, "Retro due", the stale list ([loop](../../../../../../docs/design/adaptive/loop.md), [long-running](../../../../../../docs/design/adaptive/long-running.md)); B6, B8: `just stale`, built |
 | `models` | `names`: model names, one or more, never `inherit` | any lower-case name passes | a role's `model`, the flow knobs `reviewHigh`, `reviewLow`; B2 |
-| `ownerGated` | `paths`: `path` list; `fields`: list of `{ path, field, value }` | no gate beyond `ownerPaths` (S-10) | B4: a commit that changes a gated path, or sets `field` to `value` in a file under `path`, needs `Owner-Approved:` naming a hook-recorded message ([request](../request.md)) |
+| `ownerGated` | `paths`: `path` list; `fields`: list of `{ path, field, value }` | no gate beyond `ownerPaths` (S-10) | B4: a commit that changes a gated path, or sets `field` to `value` in a file under `path`, needs `Owner-Approved:` naming a hook-recorded message whose words are the owner's, not empty and not an agent's or system text ([request](../request.md#the-section)) |
 | `template` | `repo`, `version` (`X.Y.Z`), `commit` (full), `applied` (`date`); all required | the project does not track a template | the upgrade, "template behind" ([migration](../migration.md)); B8: S-29, built, a sibling folder `../<name>` only (a check never fetches) |
 | `core` | `paths`: `path` list | no file is the template's | the upgrade's three-way merge; a migration's `files` |
 | `context` | `budgetBytes`: integer, 1024 or more | no budget check | B8: `just check` fails when the always-loaded bytes pass it (S-28, built) |
@@ -27,6 +27,7 @@ what enforces the gate: `tools/repo/src/check/`, `tools/repo/hooks/`, `.claude/s
 `.github/workflows/`, `justfile`; and `{ path: docs/adr/, field: status, value: accepted }`.
 2026-12-19, design-86: built (S-26) with that list; the list on `main` judges a branch, so a branch's
 own change to it takes effect once it lands.
+2026-12-24, fix-136: the `ownerGated` row states the words test.
 
 ## Fields added to blocks
 

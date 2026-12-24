@@ -24,3 +24,4 @@ Each test makes a temporary git repo with the real settings and generated lists,
 | [publish.rs](publish.rs) | No commit yet refuses and keeps the records; the first `want` maps `requirements/`; harness prompts, an agent's message among them, are not captured or filed from the fallback; the owner's words that mention the tag are |
 | [ids.rs](ids.rs) | `done`, `parent`, `task --parent --blocked-by`, `answer`, `change` take a word ID or an old ID, a task by its `alias`; the file keeps the stored form |
 | [kinds.rs](kinds.rs) | `task --kind`: the ID word, one number across kinds, the default kind, a parent becoming a goal, a removed kind keeping its numbers |
+| [led.rs](led.rs) | `task --from` a retro: the header, "Adapted" once done, `context`; another kind, no task, no message refused by the command and by S-5 |

@@ -1,5 +1,6 @@
 use super::{question, requirement};
 use crate::branch::{Ctx, records};
+use crate::messages;
 
 struct At<'a> {
     command: &'a str,
@@ -24,6 +25,8 @@ fn one(ctx: &Ctx, place: &At, arg: &str) -> Result<String, String> {
         ("done", 0, _) | ("parent", _, _) | ("task", _, "--parent" | "--blocked-by") => {
             records::task_id(ctx, arg)
         }
+        ("task", _, "--from") if messages::split(arg).is_none() => records::task_id(ctx, arg),
+        ("task", _, "--from") => Ok(heading_id(ctx, arg)),
         ("answer", 0, _) => question::stored_id(ctx, arg),
         ("answer" | "want" | "change" | "drop", 1, _) => Ok(heading_id(ctx, arg)),
         ("change" | "drop", 0, _) | ("task", _, "--for") => Ok(requirement_id(ctx, arg)),
